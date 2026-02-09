@@ -15,7 +15,8 @@ const securityConfig = (app) => {
             maxAge: 31536000,
             includeSubDomains: true,
             preload: true
-        }
+        },
+        crossOriginResourcePolicy: { policy: "cross-origin" }
     }));
 
     // Disable X-Powered-By header

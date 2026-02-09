@@ -11,6 +11,7 @@ const deleteFile = (filePath) => {
 };
 
 // Helper function to get file URL
+// Helper function to get file URL
 const getFileUrl = (filename) => {
     return `/uploads/games/${filename}`;
 };

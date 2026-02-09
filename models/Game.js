@@ -63,17 +63,6 @@ gameSchema.pre('save', async function () {
         this.slug = slugify(this.title, { lower: true, strict: true });
     }
 
-    // Ensure only filename is stored, not full path
-    if (this.isModified('bgImage') && this.bgImage) {
-        this.bgImage = this.bgImage.replace(/^.*[\\\/]/, '');
-    }
-    if (this.isModified('characterImage') && this.characterImage) {
-        this.characterImage = this.characterImage.replace(/^.*[\\\/]/, '');
-    }
-    if (this.isModified('image') && this.image) {
-        this.image = this.image.replace(/^.*[\\\/]/, '');
-    }
-
     this.updatedAt = Date.now();
 });
 
