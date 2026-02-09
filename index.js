@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const path = require('path');
 const connectDB = require('./config/db');
 const securityConfig = require('./config/security');
 const { apiLimiter } = require('./middleware/rateLimiter');
@@ -13,6 +14,7 @@ const gameRoutes = require('./routes/games');
 const offerRoutes = require('./routes/offers');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orders');
+const blogRoutes = require('./routes/blogRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -51,20 +53,21 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 
-// Apply rate limiting to all API routes
-app.use('/api/', apiLimiter);
-
 // Request logging middleware
 app.use((req, res, next) => {
     logger.info(`${req.method} ${req.originalUrl} - IP: ${req.ip}`);
     next();
 });
 
+// Serve static files from uploads directory
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 // API Routes (v1)
 app.use('/api/v1/games', gameRoutes);
 app.use('/api/v1/offers', offerRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/orders', orderRoutes);
+app.use('/api/v1/blogs', blogRoutes);
 
 // Legacy routes for backward compatibility (will be deprecated)
 const Game = require('./models/Game');

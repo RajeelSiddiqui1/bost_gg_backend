@@ -44,6 +44,18 @@ const offerSchema = new mongoose.Schema({
     updatedAt: { type: Date, default: Date.now }
 });
 
+// Ensure only filename is stored
+offerSchema.pre('save', function (next) {
+    if (this.isModified('image') && this.image) {
+        this.image = this.image.replace(/^.*[\\\/]/, '');
+    }
+    if (this.isModified('gameIcon') && this.gameIcon) {
+        this.gameIcon = this.gameIcon.replace(/^.*[\\\/]/, '');
+    }
+    this.updatedAt = Date.now();
+    next();
+});
+
 offerSchema.index({ game: 1, isActive: 1 });
 offerSchema.index({ createdAt: -1 });
 

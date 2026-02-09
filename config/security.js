@@ -8,7 +8,7 @@ const securityConfig = (app) => {
                 defaultSrc: ["'self'"],
                 styleSrc: ["'self'", "'unsafe-inline'"],
                 scriptSrc: ["'self'"],
-                imgSrc: ["'self'", "data:", "https:"],
+                imgSrc: ["'self'", "data:", "https:", "http://localhost:5000"],
             },
         },
         hsts: {

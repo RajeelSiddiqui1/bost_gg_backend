@@ -1,7 +1,30 @@
 const Offer = require('../models/Offer');
 const logger = require('../config/logger');
 
-// @desc    Get all offers
+// @desc    Get all offers for admin (includes inactive)
+// @route   GET /api/v1/offers/admin/all
+// @access  Private/Admin
+exports.getAdminOffers = async (req, res, next) => {
+    try {
+        const { game } = req.query;
+        const query = {};
+        if (game) query.game = game;
+
+        const offers = await Offer.find(query)
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            count: offers.length,
+            data: offers
+        });
+    } catch (error) {
+        logger.error(`Error fetching admin offers: ${error.message}`);
+        next(error);
+    }
+};
+
+// @desc    Get all active offers
 // @route   GET /api/v1/offers
 // @access  Public
 exports.getAllOffers = async (req, res, next) => {
@@ -105,6 +128,35 @@ exports.updateOffer = async (req, res, next) => {
     }
 };
 
+// @desc    Toggle offer status
+// @route   PATCH /api/v1/offers/admin/:id/status
+// @access  Private/Admin
+exports.toggleOfferStatus = async (req, res, next) => {
+    try {
+        const offer = await Offer.findById(req.params.id);
+
+        if (!offer) {
+            return res.status(404).json({
+                success: false,
+                error: 'Offer not found'
+            });
+        }
+
+        offer.isActive = !offer.isActive;
+        offer.updatedAt = Date.now();
+        await offer.save();
+
+        logger.info(`Offer status toggled: ${offer.title} to ${offer.isActive ? 'active' : 'inactive'}`);
+
+        res.status(200).json({
+            success: true,
+            data: offer
+        });
+    } catch (error) {
+        logger.error(`Error toggling offer status ${req.params.id}: ${error.message}`);
+        next(error);
+    }
+};
 // @desc    Delete offer
 // @route   DELETE /api/v1/offers/:id
 // @access  Private/Admin

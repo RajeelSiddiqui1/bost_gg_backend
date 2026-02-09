@@ -3,7 +3,7 @@ const logger = require('./logger');
 
 const connectDB = async () => {
     try {
-        const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/skycoach');
+        const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/boostgg');
 
         logger.info(`MongoDB Connected: ${conn.connection.host}`);
     } catch (error) {
