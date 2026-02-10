@@ -47,6 +47,14 @@ const gameSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    isPopular: {
+        type: Boolean,
+        default: false
+    },
+    isHot: {
+        type: Boolean,
+        default: false
+    },
     createdAt: {
         type: Date,
         default: Date.now

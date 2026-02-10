@@ -11,7 +11,8 @@ const {
     updateGame,
     deleteGame,
     toggleGameStatus,
-    reorderGames
+    reorderGames,
+    bulkDeleteGames
 } = require('../controllers/gameController');
 
 // Public routes
@@ -41,6 +42,7 @@ router.put(
     updateGame
 );
 
+router.delete('/admin/bulk', [protect, authorize('admin')], bulkDeleteGames);
 router.delete('/admin/:id', [protect, authorize('admin'), validators.mongoId, handleValidationErrors], deleteGame);
 router.patch('/admin/:id/status', [protect, authorize('admin'), validators.mongoId, handleValidationErrors], toggleGameStatus);
 router.patch('/admin/reorder', [protect, authorize('admin')], reorderGames);

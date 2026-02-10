@@ -9,6 +9,7 @@ const {
     createOffer,
     updateOffer,
     deleteOffer,
+    bulkDeleteOffers,
     toggleOfferStatus
 } = require('../controllers/offerController');
 
@@ -21,6 +22,7 @@ router.get('/admin/all', [protect, authorize('admin')], getAdminOffers);
 router.post('/admin', [protect, authorize('admin')], createOffer);
 router.put('/admin/:id', [protect, authorize('admin'), validators.mongoId, handleValidationErrors], updateOffer);
 router.delete('/admin/:id', [protect, authorize('admin'), validators.mongoId, handleValidationErrors], deleteOffer);
+router.delete('/admin/bulk', [protect, authorize('admin')], bulkDeleteOffers);
 router.patch('/admin/:id/status', [protect, authorize('admin'), validators.mongoId, handleValidationErrors], toggleOfferStatus);
 
 module.exports = router;

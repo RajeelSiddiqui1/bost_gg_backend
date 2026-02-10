@@ -33,6 +33,7 @@ exports.getAllOffers = async (req, res, next) => {
 
         const query = { isActive: true };
         if (game) query.game = game;
+        if (req.query.isHot) query.isHot = req.query.isHot === 'true';
 
         const offers = await Offer.find(query)
             .sort({ createdAt: -1 })
@@ -183,6 +184,37 @@ exports.deleteOffer = async (req, res, next) => {
         });
     } catch (error) {
         logger.error(`Error deleting offer ${req.params.id}: ${error.message}`);
+        next(error);
+    }
+};
+// @desc    Bulk delete offers
+// @route   DELETE /api/v1/offers/admin/bulk
+// @access  Private/Admin
+exports.bulkDeleteOffers = async (req, res, next) => {
+    try {
+        const { ids } = req.body;
+
+        if (!ids || !Array.isArray(ids) || ids.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'Please provide an array of offer IDs'
+            });
+        }
+
+        const result = await Offer.updateMany(
+            { _id: { $in: ids } },
+            { isActive: false, updatedAt: Date.now() }
+        );
+
+        logger.info(`Bulk delete offers: ${result.modifiedCount} offers soft deleted by user ${req.user.id}`);
+
+        res.status(200).json({
+            success: true,
+            count: result.modifiedCount,
+            data: {}
+        });
+    } catch (error) {
+        logger.error(`Error bulk deleting offers: ${error.message}`);
         next(error);
     }
 };

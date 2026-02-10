@@ -39,6 +39,7 @@ const offerSchema = new mongoose.Schema({
         }]
     }],
 
+    isHot: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     createdAt: { type: Date, default: Date.now },
     updatedAt: { type: Date, default: Date.now }

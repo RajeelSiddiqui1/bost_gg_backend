@@ -21,11 +21,25 @@ const getFileUrl = (filename) => {
 // @access  Public
 exports.getAllGames = async (req, res, next) => {
     try {
-        const games = await Game.find({ status: 'active', isActive: true })
-            .sort({ displayOrder: 1, createdAt: -1 })
+        const { status, isHot } = req.query;
+        const query = { isActive: true };
+
+        if (status) query.status = status;
+        else query.status = 'active';
+
+        if (isHot !== undefined) {
+            query.isHot = isHot === 'true';
+        }
+
+        const games = await Game.find(query)
+            .sort({ isPopular: -1, displayOrder: 1, createdAt: -1 })
             .select('-__v');
 
-        res.status(200).json(games);
+        res.status(200).json({
+            success: true,
+            count: games.length,
+            data: games
+        });
     } catch (error) {
         logger.error(`Error fetching games: ${error.message}`);
         res.status(500).json({ success: false, error: 'Server error' });
@@ -99,7 +113,9 @@ exports.createGame = async (req, res, next) => {
             image: getFileUrl(req.files.bgImage[0].filename), // Backward compatibility
             offersCount: parseInt(offersCount) || 0,
             displayOrder: parseInt(displayOrder) || 0,
-            status: status || 'active'
+            status: status || 'active',
+            isPopular: req.body.isPopular === 'true' || req.body.isPopular === true,
+            isHot: req.body.isHot === 'true' || req.body.isHot === true
         };
 
         const game = await Game.create(gameData);
@@ -152,6 +168,8 @@ exports.updateGame = async (req, res, next) => {
             offersCount: offersCount !== undefined ? (parseInt(offersCount) || 0) : game.offersCount,
             displayOrder: displayOrder !== undefined ? (parseInt(displayOrder) || 0) : game.displayOrder,
             status: status || game.status,
+            isPopular: req.body.isPopular !== undefined ? (req.body.isPopular === 'true' || req.body.isPopular === true) : game.isPopular,
+            isHot: req.body.isHot !== undefined ? (req.body.isHot === 'true' || req.body.isHot === true) : game.isHot,
             updatedAt: Date.now()
         };
 
@@ -252,6 +270,7 @@ exports.toggleGameStatus = async (req, res, next) => {
         }
 
         game.status = game.status === 'active' ? 'inactive' : 'active';
+        game.isActive = game.status === 'active'; // Sync isActive with status
         game.updatedAt = Date.now();
         await game.save();
 
@@ -296,6 +315,50 @@ exports.reorderGames = async (req, res, next) => {
         });
     } catch (error) {
         logger.error(`Error reordering games: ${error.message}`);
+        res.status(500).json({ success: false, error: 'Server error' });
+    }
+};
+// @desc    Bulk delete games
+// @route   DELETE /api/v1/games/admin/bulk
+// @access  Private/Admin
+exports.bulkDeleteGames = async (req, res, next) => {
+    try {
+        const { ids } = req.body;
+
+        if (!ids || !Array.isArray(ids) || ids.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'Please provide an array of game IDs'
+            });
+        }
+
+        const games = await Game.find({ _id: { $in: ids } });
+
+        // Delete associated images for each game
+        for (const game of games) {
+            if (game.bgImage) {
+                const filename = path.basename(game.bgImage);
+                const filePath = path.join(__dirname, '../uploads/games', filename);
+                deleteFile(filePath);
+            }
+            if (game.characterImage) {
+                const filename = path.basename(game.characterImage);
+                const filePath = path.join(__dirname, '../uploads/games', filename);
+                deleteFile(filePath);
+            }
+        }
+
+        const result = await Game.deleteMany({ _id: { $in: ids } });
+
+        logger.info(`Bulk delete games: ${result.deletedCount} games hard deleted by user ${req.user.id}`);
+
+        res.status(200).json({
+            success: true,
+            count: result.deletedCount,
+            data: {}
+        });
+    } catch (error) {
+        logger.error(`Error bulk deleting games: ${error.message}`);
         res.status(500).json({ success: false, error: 'Server error' });
     }
 };
