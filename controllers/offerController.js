@@ -34,6 +34,9 @@ exports.getAllOffers = async (req, res, next) => {
         const query = { isActive: true };
         if (game) query.game = game;
         if (req.query.isHot) query.isHot = req.query.isHot === 'true';
+        if (req.query.search) {
+            query.title = { $regex: req.query.search, $options: 'i' };
+        }
 
         const offers = await Offer.find(query)
             .sort({ createdAt: -1 })

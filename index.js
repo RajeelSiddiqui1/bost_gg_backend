@@ -11,10 +11,21 @@ const logger = require('./config/logger');
 
 // Import routes
 const gameRoutes = require('./routes/games');
+const serviceRoutes = require('./routes/services');
 const offerRoutes = require('./routes/offers');
 const authRoutes = require('./routes/auth');
 const orderRoutes = require('./routes/orders');
 const blogRoutes = require('./routes/blogRoutes');
+const userRoutes = require('./routes/users');
+const payoutRoutes = require('./routes/payouts');
+const adminRoutes = require('./routes/admin');
+const publicRoutes = require('./routes/public');
+const proRoutes = require('./routes/pro');
+const affiliateRoutes = require('./routes/affiliate');
+const adminProRoutes = require('./routes/adminPro');
+const promoCodeRoutes = require('./routes/promoCodes');
+const customOrderRoutes = require('./routes/customOrders');
+const categoryRoutes = require('./routes/categories');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -59,88 +70,31 @@ app.use((req, res, next) => {
     next();
 });
 
+const { checkMaintenance } = require('./middleware/maintenance');
+app.use(checkMaintenance);
+
 // Serve static files from uploads directory
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // API Routes (v1)
 app.use('/api/v1/games', gameRoutes);
+app.use('/api/v1/services', serviceRoutes);
 app.use('/api/v1/offers', offerRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/blogs', blogRoutes);
+app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/payouts', payoutRoutes);
+app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/public', publicRoutes);
+app.use('/api/v1/pro', proRoutes);
+app.use('/api/v1/affiliate', affiliateRoutes);
+app.use('/api/v1/admin/pros', adminProRoutes);
+app.use('/api/v1/promo', promoCodeRoutes);
+app.use('/api/v1/admin/promo', promoCodeRoutes);
+app.use('/api/v1/custom-orders', customOrderRoutes);
+app.use('/api/v1/categories', categoryRoutes);
 
-// Legacy routes for backward compatibility (will be deprecated)
-const Game = require('./models/Game');
-const Offer = require('./models/Offer');
-const mongoose = require('mongoose');
-
-// Create simple schemas for missing models
-const statSchema = new mongoose.Schema({
-    label: String,
-    value: String
-});
-
-const testimonialSchema = new mongoose.Schema({
-    author: String,
-    text: String,
-    rating: Number,
-    service: String
-});
-
-const guideSchema = new mongoose.Schema({
-    title: String,
-    image: String,
-    game: String
-});
-
-const Stat = mongoose.models.Stat || mongoose.model('Stat', statSchema);
-const Testimonial = mongoose.models.Testimonial || mongoose.model('Testimonial', testimonialSchema);
-const Guide = mongoose.models.Guide || mongoose.model('Guide', guideSchema);
-
-app.get('/api/games', async (req, res, next) => {
-    try {
-        const games = await Game.find({ isActive: true });
-        res.json(games);
-    } catch (error) {
-        next(error);
-    }
-});
-
-app.get('/api/offers', async (req, res, next) => {
-    try {
-        const offers = await Offer.find({ isActive: true });
-        res.json(offers);
-    } catch (error) {
-        next(error);
-    }
-});
-
-app.get('/api/stats', async (req, res, next) => {
-    try {
-        const stats = await Stat.find();
-        res.json(stats);
-    } catch (error) {
-        next(error);
-    }
-});
-
-app.get('/api/testimonials', async (req, res, next) => {
-    try {
-        const testimonials = await Testimonial.find();
-        res.json(testimonials);
-    } catch (error) {
-        next(error);
-    }
-});
-
-app.get('/api/guides', async (req, res, next) => {
-    try {
-        const guides = await Guide.find();
-        res.json(guides);
-    } catch (error) {
-        next(error);
-    }
-});
 
 // Health check endpoint
 app.get('/health', (req, res) => {

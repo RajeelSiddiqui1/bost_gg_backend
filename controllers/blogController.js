@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Blog = require('../models/Blog');
 const logger = require('../config/logger');
 const path = require('path');
@@ -30,13 +31,27 @@ const deleteFile = (filePath) => {
 // @access  Public
 exports.getAllBlogs = async (req, res) => {
     try {
-        const { category, search, featured, limit = 10, page = 1 } = req.query;
-        let query = { status: 'published' };
+        const { category, search, featured, status, limit = 10, page = 1 } = req.query;
+        let query = {};
+
+        // Status filtering
+        if (status === 'all') {
+            // View all blogs (for admin)
+        } else if (status) {
+            query.status = status;
+        } else {
+            query.status = 'published';
+        }
 
         if (category) query.category = category;
         if (featured) query.isFeatured = featured === 'true';
+
         if (search) {
-            query.$text = { $search: search };
+            query.$or = [
+                { title: { $regex: search, $options: 'i' } },
+                { category: { $regex: search, $options: 'i' } },
+                { shortDescription: { $regex: search, $options: 'i' } }
+            ];
         }
 
         const blogs = await Blog.find(query)
@@ -82,12 +97,35 @@ exports.getBlogBySlug = async (req, res) => {
     }
 };
 
+// @desc    Get single blog by ID (Admin)
+// @route   GET /api/blogs/admin/:id
+// @access  Private/Admin
+exports.getBlogById = async (req, res) => {
+    try {
+        // Validate MongoDB ID
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'Invalid blog ID' });
+        }
+        
+        const blog = await Blog.findById(req.params.id);
+
+        if (!blog) {
+            return res.status(404).json({ success: false, error: 'Blog not found' });
+        }
+
+        res.status(200).json({ success: true, data: blog });
+    } catch (error) {
+        logger.error(`Error fetching blog: ${error.message}`);
+        res.status(500).json({ success: false, error: 'Server error' });
+    }
+};
+
 // @desc    Create blog (Admin)
 // @route   POST /api/admin/blogs
 // @access  Private/Admin
 exports.createBlog = async (req, res) => {
     try {
-        const { title, content, category, shortDescription, isFeatured, status, author } = req.body;
+        const { title, content, category, shortDescription, isFeatured, status, author, layout } = req.body;
 
         const slug = slugify(title);
 
@@ -98,13 +136,14 @@ exports.createBlog = async (req, res) => {
         const blogData = {
             title,
             slug: finalSlug,
-            content,
+            content: content || '',
             category,
-            shortDescription,
+            shortDescription: shortDescription || '',
             isFeatured: isFeatured === 'true',
-            status: status || 'published',
+            status: status || 'draft',
             author: author || 'BoostGG Team',
-            image: req.file ? `/uploads/blogs/${req.file.filename}` : 'no-image.jpg'
+            image: req.file ? `/uploads/blogs/${req.file.filename}` : 'no-image.jpg',
+            layout: layout ? JSON.parse(layout) : []
         };
 
         const blog = await Blog.create(blogData);
@@ -125,13 +164,18 @@ exports.createBlog = async (req, res) => {
 // @access  Private/Admin
 exports.updateBlog = async (req, res) => {
     try {
+        // Validate MongoDB ID
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'Invalid blog ID' });
+        }
+        
         let blog = await Blog.findById(req.params.id);
 
         if (!blog) {
             return res.status(404).json({ success: false, error: 'Blog not found' });
         }
 
-        const { title, content, category, shortDescription, isFeatured, status, author } = req.body;
+        const { title, content, category, shortDescription, isFeatured, status, author, layout } = req.body;
 
         const updateData = {
             title: title || blog.title,
@@ -143,6 +187,11 @@ exports.updateBlog = async (req, res) => {
             author: author || blog.author,
             updatedAt: Date.now()
         };
+
+        // Handle layout if provided
+        if (layout) {
+            updateData.layout = JSON.parse(layout);
+        }
 
         if (title && title !== blog.title) {
             updateData.slug = slugify(title);
@@ -174,6 +223,11 @@ exports.updateBlog = async (req, res) => {
 // @access  Private/Admin
 exports.deleteBlog = async (req, res) => {
     try {
+        // Validate MongoDB ID
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'Invalid blog ID' });
+        }
+        
         const blog = await Blog.findById(req.params.id);
 
         if (!blog) {

@@ -1,83 +1,339 @@
 const mongoose = require('mongoose');
 const slugify = require('slugify');
 
+// Game categories enum
+const GAME_CATEGORIES = [
+    'RPG',
+    'FPS',
+    'MOBA',
+    'MMORPG',
+    'Action',
+    'Adventure',
+    'Strategy',
+    'Sports',
+    'Racing',
+    'Fighting',
+    'Puzzle',
+    'Simulation',
+    'Survival',
+    'Horror',
+    'Sandbox',
+    'Battle Royale',
+    'Card Game',
+    'Other'
+];
+
 const gameSchema = new mongoose.Schema({
-    title: {
+    // Game name/title
+    name: {
         type: String,
-        required: [true, 'Please add a game title'],
+        required: [true, 'Please add a game name'],
         trim: true,
         unique: true
     },
+    // Title field (same as name for frontend compatibility)
+    title: {
+        type: String,
+        trim: true
+    },
+    // URL-friendly slug
     slug: {
         type: String,
         unique: true
     },
+    // Subtitle for display
     subtitle: {
         type: String,
         trim: true,
         default: ''
     },
+    // Description
+    description: {
+        type: String,
+        trim: true,
+        default: ''
+    },
+    // Category for game classification
+    category: {
+        type: String,
+        enum: GAME_CATEGORIES,
+        default: 'Other'
+    },
+    // Icon image (smaller, for lists and cards)
+    icon: {
+        type: String,
+        default: ''
+    },
+    // Banner image (larger, for game detail pages)
+    banner: {
+        type: String,
+        default: ''
+    },
+    // Main image (backward compatibility)
+    image: {
+        type: String
+    },
+    // Background image
     bgImage: {
         type: String,
-        required: [true, 'Please add a background image']
+        default: ''
     },
+    // Character image for game page
     characterImage: {
         type: String,
         default: ''
     },
-    // Keep old 'image' field for backward compatibility
-    image: {
-        type: String
-    },
-    offersCount: {
-        type: Number,
-        required: [true, 'Please add offers count'],
-        default: 0
-    },
+    // Display order
     displayOrder: {
         type: Number,
         default: 0
     },
+    // Game status
     status: {
         type: String,
         enum: ['active', 'inactive'],
         default: 'active'
     },
+    // Is game active (for quick queries)
     isActive: {
         type: Boolean,
         default: true
     },
+    // Is popular game
     isPopular: {
         type: Boolean,
         default: false
     },
+    // Is hot/trending game
     isHot: {
         type: Boolean,
         default: false
     },
-    createdAt: {
-        type: Date,
-        default: Date.now
-    },
-    updatedAt: {
-        type: Date,
-        default: Date.now
-    }
+    // Custom service categories for this specific game (SkyCoach style)
+    serviceCategories: [{
+        name: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        slug: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        description: String,
+        icon: String,
+        displayOrder: {
+            type: Number,
+            default: 0
+        }
+    }]
+}, {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
 });
 
-// Create slug from title before saving
+// Create slug from name before saving
 gameSchema.pre('save', async function () {
-    if (this.isModified('title')) {
-        this.slug = slugify(this.title, { lower: true, strict: true });
+    if (this.isModified('name')) {
+        this.slug = slugify(this.name, { lower: true, strict: true });
     }
-
-    this.updatedAt = Date.now();
+    // Auto-set title to name if not provided
+    if (!this.title && this.name) {
+        this.title = this.name;
+    }
 });
 
-// Indexes for performance
-gameSchema.index({ title: 1 });
-gameSchema.index({ slug: 1 });
+// INDEXES FOR PERFORMANCE
+// Index on displayOrder for sorting
 gameSchema.index({ displayOrder: 1 });
+// Index on status for filtering
 gameSchema.index({ status: 1 });
+// Index on category for filtering
+gameSchema.index({ category: 1 });
+// Compound index for popular games query
+gameSchema.index({ isPopular: 1, isHot: 1, displayOrder: 1 });
+// Compound index for active status
+gameSchema.index({ isActive: 1, status: 1 });
+// Index for text search
+gameSchema.index({ name: 'text', description: 'text' });
+
+// Virtual for getting active services count
+gameSchema.virtual('services', {
+    ref: 'Service',
+    localField: '_id',
+    foreignField: 'gameId'
+});
+
+// Static method to get games with dynamic service and order counts
+gameSchema.statics.getGamesWithCounts = function (options = {}) {
+    const { status, isActive = true, isHot, limit, skip } = options;
+
+    return this.aggregate([
+        // Match games by filters
+        {
+            $match: {
+                ...(status && { status }),
+                ...(isActive !== undefined && { isActive }),
+                ...(isHot !== undefined && { isHot }),
+                ...(options.name && { name: options.name })
+            }
+        },
+        // Lookup active services for each game
+        {
+            $lookup: {
+                from: 'services',
+                let: { gameId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ['$gameId', '$$gameId'] },
+                            isActive: true,
+                            status: 'active'
+                        }
+                    },
+                    { $count: 'count' }
+                ],
+                as: 'servicesData'
+            }
+        },
+        // Lookup orders through services for each game
+        {
+            $lookup: {
+                from: 'services',
+                let: { gameId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ['$gameId', '$$gameId'] }
+                        }
+                    },
+                    { $project: { _id: 1 } }
+                ],
+                as: 'gameServices'
+            }
+        },
+        // Lookup orders from services
+        {
+            $lookup: {
+                from: 'orders',
+                let: { serviceIds: '$gameServices._id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $in: ['$serviceId', '$$serviceIds'] }
+                        }
+                    },
+                    { $count: 'count' }
+                ],
+                as: 'ordersData'
+            }
+        },
+        // Add counts to output
+        {
+            $addFields: {
+                servicesCount: {
+                    $ifNull: [{ $arrayElemAt: ['$servicesData.count', 0] }, 0]
+                },
+                ordersCount: {
+                    $ifNull: [{ $arrayElemAt: ['$ordersData.count', 0] }, 0]
+                }
+            }
+        },
+        // Project final fields
+        {
+            $project: {
+                servicesData: 0,
+                gameServices: 0,
+                ordersData: 0
+            }
+        },
+        // Sort by display order
+        { $sort: { displayOrder: 1, createdAt: -1 } },
+        // Pagination
+        ...(skip ? [{ $skip: skip }] : []),
+        ...(limit ? [{ $limit: limit }] : [])
+    ]);
+};
+
+// Static method to get single game with counts
+gameSchema.statics.getGameWithCounts = function (gameId) {
+    return this.aggregate([
+        {
+            $match: { _id: mongoose.Types.ObjectId(gameId) }
+        },
+        // Lookup active services for each game
+        {
+            $lookup: {
+                from: 'services',
+                let: { gameId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ['$gameId', '$$gameId'] },
+                            isActive: true,
+                            status: 'active'
+                        }
+                    },
+                    { $count: 'count' }
+                ],
+                as: 'servicesData'
+            }
+        },
+        // Lookup services for orders
+        {
+            $lookup: {
+                from: 'services',
+                let: { gameId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $eq: ['$gameId', '$$gameId'] }
+                        }
+                    },
+                    { $project: { _id: 1 } }
+                ],
+                as: 'gameServices'
+            }
+        },
+        // Lookup orders from services
+        {
+            $lookup: {
+                from: 'orders',
+                let: { serviceIds: '$gameServices._id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: { $in: ['$serviceId', '$$serviceIds'] }
+                        }
+                    },
+                    { $count: 'count' }
+                ],
+                as: 'ordersData'
+            }
+        },
+        // Add counts to output
+        {
+            $addFields: {
+                servicesCount: {
+                    $ifNull: [{ $arrayElemAt: ['$servicesData.count', 0] }, 0]
+                },
+                ordersCount: {
+                    $ifNull: [{ $arrayElemAt: ['$ordersData.count', 0] }, 0]
+                }
+            }
+        },
+        // Project final fields
+        {
+            $project: {
+                servicesData: 0,
+                gameServices: 0,
+                ordersData: 0
+            }
+        }
+    ]);
+};
 
 module.exports = mongoose.model('Game', gameSchema);
+module.exports.GAME_CATEGORIES = GAME_CATEGORIES;

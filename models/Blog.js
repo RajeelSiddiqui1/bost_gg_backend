@@ -15,7 +15,7 @@ const blogSchema = new mongoose.Schema({
     },
     content: {
         type: String,
-        required: [true, 'Please provide blog content']
+        default: ''
     },
     shortDescription: {
         type: String,
@@ -47,6 +47,10 @@ const blogSchema = new mongoose.Schema({
     views: {
         type: Number,
         default: 0
+    },
+    layout: {
+        type: Array,
+        default: []
     },
     createdAt: {
         type: Date,

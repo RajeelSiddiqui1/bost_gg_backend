@@ -1,13 +1,33 @@
 const Order = require('../models/Order');
 const User = require('../models/User');
+const PromoCode = require('../models/PromoCode');
 
 exports.createOrder = async (req, res) => {
     try {
-        const { items, contactInfo, paymentMethod } = req.body;
+        const { items, contactInfo, paymentMethod, promoCode } = req.body;
         const transactionId = `TXN-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
         if (!items || items.length === 0) {
             return res.status(400).json({ success: false, message: 'No items in cart' });
+        }
+
+        // Calculate total and validate promo code
+        let discount = 0;
+        let promoData = null;
+        
+        if (promoCode) {
+            const totalAmount = items.reduce((sum, item) => sum + (item.price * (item.quantity || 1)), 0);
+            const promoResult = await PromoCode.validateCode(promoCode, req.user.id, totalAmount);
+            
+            if (!promoResult.valid) {
+                return res.status(400).json({ success: false, message: promoResult.message });
+            }
+            
+            discount = promoResult.discount;
+            promoData = {
+                code: promoResult.promo.code,
+                discount: discount
+            };
         }
 
         const orders = [];
@@ -23,16 +43,27 @@ exports.createOrder = async (req, res) => {
                 selectedOptions: item.selectedOptions,
                 calcValue: item.calcValue,
                 transactionId: transactionId,
-                status: 'pending'
+                status: 'pending',
+                promoCode: promoData?.code,
+                discount: discount / items.length // Distribute discount equally
             });
             orders.push(order);
+        }
+
+        // Update promo code usage
+        if (promoCode) {
+            await PromoCode.findOneAndUpdate(
+                { code: promoCode.toUpperCase() },
+                { $inc: { currentUses: 1 } }
+            );
         }
 
         res.status(201).json({
             success: true,
             message: 'Orders placed successfully',
             transactionId,
-            orders
+            orders,
+            discountApplied: discount
         });
     } catch (err) {
         res.status(400).json({ success: false, message: err.message });
@@ -52,14 +83,91 @@ exports.getMyOrders = async (req, res) => {
     }
 };
 
-exports.getProOrders = async (req, res) => {
+exports.getAvailableOrders = async (req, res) => {
     try {
-        // Available orders for PROs (pending)
+        // Available orders for PROs (pending and no pro assigned)
         const orders = await Order.find({ status: 'pending', pro: { $exists: false } })
             .populate('offer', 'title image game')
             .sort('-createdAt');
 
-        res.status(200).json({ success: true, data: orders });
+        res.status(200).json({ success: true, count: orders.length, data: orders });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+exports.getBoosterOrders = async (req, res) => {
+    try {
+        const orders = await Order.find({ pro: req.user.id })
+            .populate('offer', 'title image game')
+            .populate('user', 'name')
+            .sort('-createdAt');
+
+        res.status(200).json({ success: true, count: orders.length, data: orders });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+exports.completeOrder = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+        // Only assigned pro or admin can complete
+        if (order.pro.toString() !== req.user.id && req.user.role !== 'admin') {
+            return res.status(403).json({ success: false, message: 'Not authorized' });
+        }
+
+        const { proof } = req.body;
+        order.status = 'completed';
+        order.proof = proof;
+        order.completedAt = Date.now();
+        await order.save();
+
+        // Update pro's earnings and stats
+        const pro = await User.findById(order.pro);
+        if (pro) {
+            pro.earnings += order.amount;
+            pro.completedOrders += 1;
+            await pro.save({ validateBeforeSave: false });
+        }
+
+        res.status(200).json({ success: true, data: order });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+exports.submitReview = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+        // Only the customer who placed the order can review
+        if (order.user.toString() !== req.user.id) {
+            return res.status(403).json({ success: false, message: 'Not authorized' });
+        }
+
+        if (order.status !== 'completed') {
+            return res.status(400).json({ success: false, message: 'Order must be completed before reviewing' });
+        }
+
+        const { rating, review } = req.body;
+        order.rating = rating;
+        order.review = review;
+        await order.save();
+
+        // Update pro's overall rating (simplified)
+        const pro = await User.findById(order.pro);
+        if (pro) {
+            const allReviews = await Order.find({ pro: order.pro, rating: { $exists: true } });
+            const avgRating = allReviews.reduce((acc, r) => acc + r.rating, 0) / allReviews.length;
+            pro.rating = avgRating;
+            await pro.save({ validateBeforeSave: false });
+        }
+
+        res.status(200).json({ success: true, data: order });
     } catch (err) {
         res.status(400).json({ success: false, message: err.message });
     }
@@ -110,6 +218,95 @@ exports.sendChatMessage = async (req, res) => {
 
         await order.save();
         res.status(200).json({ success: true, data: order });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+// @desc    Admin: Assign PRO to order
+// @route   PUT /api/v1/orders/:id/assign-pro
+// @access  Private (Admin)
+exports.assignProToOrder = async (req, res) => {
+    try {
+        const { proId } = req.body;
+        
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+        // Verify PRO exists
+        const pro = await User.findById(proId);
+        if (!pro || pro.role !== 'pro') {
+            return res.status(400).json({ success: false, message: 'Invalid PRO' });
+        }
+
+        order.pro = proId;
+        order.status = 'processing';
+        await order.save();
+
+        res.status(200).json({ success: true, data: order });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+// @desc    PRO: Reject/leave an order
+// @route   PUT /api/v1/orders/:id/reject
+// @access  Private (PRO)
+exports.rejectOrder = async (req, res) => {
+    try {
+        const { reason } = req.body;
+        
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+        // Only assigned pro can reject
+        if (!order.pro || order.pro.toString() !== req.user.id) {
+            return res.status(403).json({ success: false, message: 'Not authorized to reject this order' });
+        }
+
+        order.pro = null;
+        order.status = 'pending';
+        order.rejectReason = reason || 'No reason provided';
+        await order.save();
+
+        res.status(200).json({ success: true, message: 'Order rejected successfully', data: order });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+// @desc    Admin: Get all orders with filters
+// @route   GET /api/v1/orders/admin/all
+// @access  Private (Admin)
+exports.getAllOrders = async (req, res) => {
+    try {
+        const { status, proId, userId, page = 1, limit = 20, search } = req.query;
+        
+        const query = {};
+        if (status) query.status = status;
+        if (proId) query.pro = proId;
+        if (userId) query.user = userId;
+
+        const orders = await Order.find(query)
+            .populate('offer', 'title image game')
+            .populate('user', 'name email')
+            .populate('pro', 'name email rating')
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(parseInt(limit));
+
+        const total = await Order.countDocuments(query);
+
+        res.status(200).json({ 
+            success: true, 
+            data: orders,
+            pagination: {
+                page: parseInt(page),
+                limit: parseInt(limit),
+                total,
+                pages: Math.ceil(total / limit)
+            }
+        });
     } catch (err) {
         res.status(400).json({ success: false, message: err.message });
     }

@@ -7,6 +7,7 @@ const {
     getAllGames,
     getAdminGames,
     getGame,
+    getGameBySlug,
     createGame,
     updateGame,
     deleteGame,
@@ -15,9 +16,15 @@ const {
     bulkDeleteGames
 } = require('../controllers/gameController');
 
+const { getWoWServices } = require('../controllers/serviceController');
+
 // Public routes
 router.get('/', getAllGames);
 router.get('/:id', [validators.mongoId, handleValidationErrors], getGame);
+router.get('/slug/:slug', getGameBySlug);
+
+// WoW Specialized route
+router.get('/wow/services', getWoWServices);
 
 // Admin routes (protected)
 router.get('/admin/all', [protect, authorize('admin')], getAdminGames);
@@ -27,7 +34,9 @@ router.post(
     [protect, authorize('admin')],
     upload.fields([
         { name: 'bgImage', maxCount: 1 },
-        { name: 'characterImage', maxCount: 1 }
+        { name: 'characterImage', maxCount: 1 },
+        { name: 'icon', maxCount: 1 },
+        { name: 'banner', maxCount: 1 }
     ]),
     createGame
 );
@@ -37,7 +46,9 @@ router.put(
     [protect, authorize('admin'), validators.mongoId, handleValidationErrors],
     upload.fields([
         { name: 'bgImage', maxCount: 1 },
-        { name: 'characterImage', maxCount: 1 }
+        { name: 'characterImage', maxCount: 1 },
+        { name: 'icon', maxCount: 1 },
+        { name: 'banner', maxCount: 1 }
     ]),
     updateGame
 );
