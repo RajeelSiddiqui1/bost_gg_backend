@@ -58,4 +58,15 @@ router.delete('/admin/:id', [protect, authorize('admin'), validators.mongoId, ha
 router.patch('/admin/:id/status', [protect, authorize('admin'), validators.mongoId, handleValidationErrors], toggleGameStatus);
 router.patch('/admin/reorder', [protect, authorize('admin')], reorderGames);
 
+// Sync services from Service collection to Game collection
+router.post('/admin/sync-services', [protect, authorize('admin')], async (req, res) => {
+    try {
+        const Game = require('../models/Game');
+        await Game.syncServices();
+        res.json({ success: true, message: 'Services synced successfully' });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
 module.exports = router;

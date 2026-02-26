@@ -188,7 +188,7 @@ const categorySchemas = {
         isActive: Joi.boolean().default(true)
     }),
     update: Joi.object({
-        name: Joi.string().trim().min(1).max(100),
+        title: Joi.string().trim().min(1).max(100),
         gameId: Joi.string().hex().length(24),
         parentId: Joi.string().hex().length(24).allow(null, ''),
         icon: Joi.string().trim().allow(''),
@@ -212,16 +212,22 @@ const categorySchemas = {
 const serviceSchemas = {
     // Validation for creating a service
     create: Joi.object({
-        name: Joi.string()
+        title: Joi.string()
             .trim()
             .min(1)
             .max(100)
             .required()
             .messages({
-                'string.empty': 'Service name is required',
-                'string.min': 'Service name is required',
-                'string.max': 'Service name cannot exceed 100 characters'
+                'string.empty': 'Service title is required',
+                'string.min': 'Service title is required',
+                'string.max': 'Service title cannot exceed 100 characters'
             }),
+
+        // Also accept 'name' field for backward compatibility
+        name: Joi.string()
+            .trim()
+            .min(1)
+            .max(100),
 
         description: Joi.string()
             .trim()
@@ -294,14 +300,14 @@ const serviceSchemas = {
                     price: Joi.number().min(0).required(),
                     multiplier: Joi.number().default(1)
                 })
-            ),
+            ).default([]),
 
             dynamicConfig: Joi.object({
                 enabled: Joi.boolean().default(false),
                 formula: Joi.string().allow(''),
                 variables: Joi.object().optional()
-            })
-        }),
+            }).default({ enabled: false })
+        }).optional(),
 
         deliveryTime: Joi.number()
             .integer()
@@ -315,11 +321,13 @@ const serviceSchemas = {
 
         features: Joi.array()
             .items(Joi.string().trim().max(200))
-            .default([]),
+            .default([])
+            .optional(),
 
         requirements: Joi.array()
             .items(Joi.string().trim().max(200))
-            .default([]),
+            .default([])
+            .optional(),
 
         isActive: Joi.boolean()
             .default(true),
@@ -338,7 +346,8 @@ const serviceSchemas = {
 
         tags: Joi.array()
             .items(Joi.string().trim().lowercase().max(50))
-            .default([]),
+            .default([])
+            .optional(),
 
         meta: Joi.object({
             title: Joi.string().trim().max(60).allow(''),
@@ -349,6 +358,15 @@ const serviceSchemas = {
 
     // Validation for updating a service
     update: Joi.object({
+        title: Joi.string()
+            .trim()
+            .min(1)
+            .max(100)
+            .messages({
+                'string.min': 'Service title is required',
+                'string.max': 'Service title cannot exceed 100 characters'
+            }),
+
         name: Joi.string()
             .trim()
             .min(1)
@@ -418,7 +436,7 @@ const serviceSchemas = {
                 formula: Joi.string().allow(''),
                 variables: Joi.object().optional()
             })
-        }),
+        }).optional(),
 
         deliveryTime: Joi.number()
             .integer()
@@ -430,10 +448,12 @@ const serviceSchemas = {
             .allow(''),
 
         features: Joi.array()
-            .items(Joi.string().trim().max(200)),
+            .items(Joi.string().trim().max(200))
+            .optional(),
 
         requirements: Joi.array()
-            .items(Joi.string().trim().max(200)),
+            .items(Joi.string().trim().max(200))
+            .optional(),
 
         isActive: Joi.boolean(),
 
@@ -447,7 +467,8 @@ const serviceSchemas = {
         isFeatured: Joi.boolean(),
 
         tags: Joi.array()
-            .items(Joi.string().trim().lowercase().max(50)),
+            .items(Joi.string().trim().lowercase().max(50))
+            .optional(),
 
         meta: Joi.object({
             title: Joi.string().trim().max(60).allow(''),
@@ -487,7 +508,7 @@ const serviceSchemas = {
         limit: Joi.number().integer().min(1).max(100).default(20),
 
         sortBy: Joi.string()
-            .valid('name', 'displayOrder', 'createdAt', 'price', 'rating')
+            .valid('title', 'displayOrder', 'createdAt', 'price', 'rating')
             .default('displayOrder'),
 
         sortOrder: Joi.string().valid('asc', 'desc').default('asc')

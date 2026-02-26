@@ -79,7 +79,7 @@ exports.getAnalytics = async (req, res) => {
 exports.getProEarnings = async (req, res) => {
     try {
         const pro = await User.findById(req.params.id);
-        
+
         if (!pro || pro.role !== 'pro') {
             return res.status(404).json({ success: false, message: 'PRO not found' });
         }
@@ -311,14 +311,26 @@ exports.seedSettings = async () => {
         { key: 'site_description', value: 'Premium Gaming Services', label: 'Site Description', group: 'general', isPublic: true },
         { key: 'maintenance_mode', value: false, label: 'Maintenance Mode', group: 'general', type: 'boolean', isPublic: true },
         { key: 'support_email', value: 'support@boostgg.com', label: 'Support Email', group: 'email', isPublic: true },
-        { key: 'allow_registration', value: true, label: 'Allow User Registration', group: 'security', type: 'boolean' }
+        { key: 'allow_registration', value: true, label: 'Allow User Registration', group: 'security', type: 'boolean' },
+        {
+            key: 'currencies',
+            value: {
+                base: 'USD',
+                supported: ['USD', 'EUR'],
+                rates: { USD: 1, EUR: 0.92 },
+                symbols: { USD: '$', EUR: '€' }
+            },
+            label: 'Currency Settings',
+            group: 'general',
+            type: 'json',
+            isPublic: true
+        }
     ];
 
     for (const def of defaults) {
         const exists = await Setting.findOne({ key: def.key });
         if (!exists) {
             await Setting.create(def);
-            console.log(`Seeded setting: ${def.key}`);
         }
     }
 };

@@ -88,6 +88,29 @@ const gameSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    // Offers count - stored in database for quick access
+    offersCount: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    // Services count - stored in database for quick access
+    servicesCount: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    // Orders count - stored in database for quick access
+    ordersCount: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    // Reference to services for this game (ObjectId array)
+    serviceIds: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Service'
+    }],
     // Game status
     status: {
         type: String,
@@ -152,6 +175,8 @@ gameSchema.index({ displayOrder: 1 });
 gameSchema.index({ status: 1 });
 // Index on category for filtering
 gameSchema.index({ category: 1 });
+// Index on services array for quick lookup
+gameSchema.index({ serviceIds: 1 });
 // Compound index for popular games query
 gameSchema.index({ isPopular: 1, isHot: 1, displayOrder: 1 });
 // Compound index for active status
@@ -333,6 +358,33 @@ gameSchema.statics.getGameWithCounts = function (gameId) {
             }
         }
     ]);
+};
+
+// Static method to sync services array and counts from Service collection
+// Call this once to migrate existing data
+gameSchema.statics.syncServices = async function () {
+    const Service = require('./Service');
+    
+    // Get all games
+    const games = await this.find({});
+    
+    for (const game of games) {
+        // Get all services for this game
+        const services = await Service.find({ gameId: game._id });
+        
+        // Extract service IDs
+        const serviceIds = services.map(s => s._id);
+        
+        // Update game with services array and counts
+        await this.findByIdAndUpdate(game._id, {
+            $set: { 
+                serviceIds: serviceIds,
+                servicesCount: serviceIds.length
+            }
+        });
+    }
+    
+    console.log(`Synced services for ${games.length} games`);
 };
 
 module.exports = mongoose.model('Game', gameSchema);

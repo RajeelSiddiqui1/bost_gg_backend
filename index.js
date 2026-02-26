@@ -26,6 +26,7 @@ const adminProRoutes = require('./routes/adminPro');
 const promoCodeRoutes = require('./routes/promoCodes');
 const customOrderRoutes = require('./routes/customOrders');
 const categoryRoutes = require('./routes/categories');
+const reviewRoutes = require('./routes/reviews');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -94,6 +95,7 @@ app.use('/api/v1/promo', promoCodeRoutes);
 app.use('/api/v1/admin/promo', promoCodeRoutes);
 app.use('/api/v1/custom-orders', customOrderRoutes);
 app.use('/api/v1/categories', categoryRoutes);
+app.use('/api/v1/reviews', reviewRoutes);
 
 
 // Health check endpoint

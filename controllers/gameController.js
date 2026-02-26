@@ -122,7 +122,7 @@ exports.getGame = async (req, res, next) => {
 // @access  Private/Admin
 exports.createGame = async (req, res, next) => {
     try {
-        const { title, subtitle, description, category, displayOrder, status } = req.body;
+        const { title, subtitle, description, category, displayOrder, status, offersCount, servicesCount, ordersCount } = req.body;
 
         // Check if images were uploaded
         if (!req.files || !req.files.bgImage) {
@@ -143,6 +143,9 @@ exports.createGame = async (req, res, next) => {
             banner: req.files.banner ? getFileUrl(req.files.banner[0].filename) : '',
             image: getFileUrl(req.files.bgImage[0].filename), // Backward compatibility
             displayOrder: parseInt(displayOrder) || 0,
+            offersCount: parseInt(offersCount) || 0,
+            servicesCount: parseInt(servicesCount) || 0,
+            ordersCount: parseInt(ordersCount) || 0,
             status: status || 'active',
             isPopular: req.body.isPopular === 'true' || req.body.isPopular === true,
             isHot: req.body.isHot === 'true' || req.body.isHot === true,
@@ -198,7 +201,7 @@ exports.updateGame = async (req, res, next) => {
             });
         }
 
-        const { title, subtitle, description, category, displayOrder, status } = req.body;
+        const { title, subtitle, description, category, displayOrder, status, offersCount, servicesCount, ordersCount } = req.body;
 
         // Prepare update data
         const updateData = {
@@ -207,6 +210,9 @@ exports.updateGame = async (req, res, next) => {
             description: description !== undefined ? description : game.description,
             category: category || game.category,
             displayOrder: displayOrder !== undefined ? (parseInt(displayOrder) || 0) : game.displayOrder,
+            offersCount: offersCount !== undefined ? (parseInt(offersCount) || 0) : game.offersCount,
+            servicesCount: servicesCount !== undefined ? (parseInt(servicesCount) || 0) : game.servicesCount,
+            ordersCount: ordersCount !== undefined ? (parseInt(ordersCount) || 0) : game.ordersCount,
             status: status || game.status,
             isPopular: req.body.isPopular !== undefined ? (req.body.isPopular === 'true' || req.body.isPopular === true) : game.isPopular,
             isHot: req.body.isHot !== undefined ? (req.body.isHot === 'true' || req.body.isHot === true) : game.isHot,

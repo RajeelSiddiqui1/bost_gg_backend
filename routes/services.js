@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/auth');
 const { isPro } = require('../middleware/rbac');
-const upload = require('../middleware/upload');
+const serviceUpload = require('../middleware/serviceUpload');
 const {
     getAllServices,
     getServicesByGame,
@@ -34,14 +34,14 @@ router.get('/admin/all', [protect, authorize('admin')], getAdminServices);
 router.post(
     '/admin',
     [protect, authorize('admin')],
-    upload.single('icon'),
+    serviceUpload.single('icon'),
     createService
 );
 
 router.put(
     '/admin/:id',
     [protect, authorize('admin')],
-    upload.single('icon'),
+    serviceUpload.single('icon'),
     updateService
 );
 
@@ -58,7 +58,7 @@ router.post('/admin/validate-pricing', [protect, authorize('admin')], validatePr
 router.post(
     '/pro',
     [protect, isPro],
-    upload.single('icon'),
+    serviceUpload.single('icon'),
     createService
 );
 
@@ -66,7 +66,7 @@ router.post(
 router.put(
     '/pro/:id',
     [protect, isPro],
-    upload.single('icon'),
+    serviceUpload.single('icon'),
     updateService
 );
 

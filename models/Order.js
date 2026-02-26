@@ -32,7 +32,7 @@ const orderSchema = new mongoose.Schema({
     // Currency
     currency: {
         type: String,
-        default: 'PKR'
+        default: 'USD'
     },
     // Order status
     status: {
@@ -110,12 +110,12 @@ const orderSchema = new mongoose.Schema({
 // Pre-save middleware to update timestamps
 orderSchema.pre('save', function (next) {
     this.updatedAt = Date.now();
-    
+
     // Set completedAt when status changes to completed
     if (this.isModified('status') && this.status === 'completed' && !this.completedAt) {
         this.completedAt = new Date();
     }
-    
+
     next();
 });
 
@@ -150,39 +150,39 @@ orderSchema.virtual('user', {
 });
 
 // Static method to get orders by user
-orderSchema.statics.findByUser = function(userId, options = {}) {
+orderSchema.statics.findByUser = function (userId, options = {}) {
     const query = { userId };
-    
+
     if (options.status) {
         query.status = options.status;
     }
-    
+
     return this.find(query)
         .populate('serviceId', 'title slug icon price')
         .sort({ createdAt: -1 });
 };
 
 // Static method to get orders by service
-orderSchema.statics.findByService = function(serviceId, options = {}) {
+orderSchema.statics.findByService = function (serviceId, options = {}) {
     const query = { serviceId };
-    
+
     if (options.status) {
         query.status = options.status;
     }
-    
+
     return this.find(query)
         .populate('userId', 'name email')
         .sort({ createdAt: -1 });
 };
 
 // Static method to get orders by pro
-orderSchema.statics.findByPro = function(proId, options = {}) {
+orderSchema.statics.findByPro = function (proId, options = {}) {
     const query = { pro: proId };
-    
+
     if (options.status) {
         query.status = options.status;
     }
-    
+
     return this.find(query)
         .populate('serviceId', 'title slug price')
         .populate('userId', 'name email')
@@ -190,9 +190,9 @@ orderSchema.statics.findByPro = function(proId, options = {}) {
 };
 
 // Static method to get orders with service and user info
-orderSchema.statics.getOrdersWithDetails = function(filters = {}, options = {}) {
+orderSchema.statics.getOrdersWithDetails = function (filters = {}, options = {}) {
     const { limit = 50, skip = 0, sort = { createdAt: -1 } } = options;
-    
+
     return this.find(filters)
         .populate('serviceId', 'title slug icon price gameId')
         .populate('userId', 'name email avatar')
@@ -203,7 +203,7 @@ orderSchema.statics.getOrdersWithDetails = function(filters = {}, options = {}) 
 };
 
 // Static method to get order statistics
-orderSchema.statics.getOrderStats = function(filters = {}) {
+orderSchema.statics.getOrderStats = function (filters = {}) {
     return this.aggregate([
         { $match: filters },
         {
@@ -217,32 +217,32 @@ orderSchema.statics.getOrderStats = function(filters = {}) {
 };
 
 // Static method to complete order and process affiliate commission
-orderSchema.statics.completeOrderWithAffiliate = async function(orderId) {
+orderSchema.statics.completeOrderWithAffiliate = async function (orderId) {
     const session = await mongoose.startSession();
     session.startTransaction();
-    
+
     try {
         const order = await this.findById(orderId).session(session);
-        
+
         if (!order || order.status !== 'completed') {
             throw new Error('Order not found or already completed');
         }
-        
+
         // Process affiliate commission if applicable
         if (order.affiliateId) {
             const affiliate = await User.findById(order.affiliateId).session(session);
-            
+
             if (affiliate) {
                 const commissionAmount = order.affiliateCommission || (order.price * (affiliate.affiliateCommissionRate / 100));
-                
+
                 // Update affiliate earnings
                 await User.findByIdAndUpdate(order.affiliateId, {
-                    $inc: { 
+                    $inc: {
                         affiliateEarnings: commissionAmount,
                         affiliateConversions: 1
                     }
                 }, { session });
-                
+
                 // Create commission record
                 const { AffiliateCommission } = require('./Affiliate');
                 await AffiliateCommission.create([{
@@ -253,12 +253,12 @@ orderSchema.statics.completeOrderWithAffiliate = async function(orderId) {
                     orderAmount: order.price,
                     status: 'approved'
                 }], { session });
-                
+
                 // Update referral status
                 const { AffiliateReferral } = require('./Affiliate');
                 await AffiliateReferral.findOneAndUpdate(
                     { referredUserId: order.userId, affiliateId: order.affiliateId },
-                    { 
+                    {
                         status: 'converted',
                         convertedAt: new Date(),
                         commissionEarned: commissionAmount,
@@ -269,7 +269,7 @@ orderSchema.statics.completeOrderWithAffiliate = async function(orderId) {
                 );
             }
         }
-        
+
         await session.commitTransaction();
         return true;
     } catch (error) {

@@ -23,7 +23,7 @@ const storage = multer.diskStorage({
 
 const blogUpload = multer({
     storage: storage,
-    limits: { 
+    limits: {
         fileSize: 10 * 1024 * 1024, // 10MB limit for high-quality blog images
         fieldSize: 10 * 1024 * 1024 // 10MB limit for large text fields (blog content)
     },
@@ -31,14 +31,13 @@ const blogUpload = multer({
         const allowedTypes = /jpeg|jpg|png|webp|gif|svg/;
         const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
         const mimetype = allowedTypes.test(file.mimetype);
-        
+
         // Check if it's an image by mimetype or extension
         const isImage = file.mimetype.startsWith('image/') || extname;
-        
+
         if (isImage) {
             return cb(null, true);
         } else {
-            console.log('File rejected:', file.originalname, 'mimetype:', file.mimetype);
             cb(new Error('Only image files are allowed!'));
         }
     }

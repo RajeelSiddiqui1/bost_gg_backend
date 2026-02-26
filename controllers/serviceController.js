@@ -71,7 +71,7 @@ exports.getAllServices = async (req, res, next) => {
         // Text search
         if (search) {
             query.$or = [
-                { name: { $regex: search, $options: 'i' } },
+                { title: { $regex: search, $options: 'i' } },
                 { description: { $regex: search, $options: 'i' } },
                 { tags: { $regex: search, $options: 'i' } }
             ];
@@ -401,8 +401,9 @@ exports.getAdminServices = async (req, res, next) => {
         // Text search
         if (search) {
             query.$or = [
-                { name: { $regex: search, $options: 'i' } },
-                { description: { $regex: search, $options: 'i' } }
+                { title: { $regex: search, $options: 'i' } },
+                { description: { $regex: search, $options: 'i' } },
+                { tags: { $regex: search, $options: 'i' } }
             ];
         }
 
@@ -444,6 +445,37 @@ exports.getAdminServices = async (req, res, next) => {
 // @access  Private/Admin
 exports.createService = async (req, res, next) => {
     try {
+        // Map name to title if title is not provided (backward compatibility)
+        if (req.body.name && !req.body.title) {
+            req.body.title = req.body.name;
+        }
+
+        // Enforce data types for multipart/form-data (strings to objects/arrays)
+        const fieldsToParse = ['pricing', 'features', 'requirements', 'tags'];
+        fieldsToParse.forEach(field => {
+            if (typeof req.body[field] === 'string' && req.body[field].trim() !== '') {
+                try {
+                    req.body[field] = JSON.parse(req.body[field]);
+                } catch (e) {
+                    // If it's not JSON, and it's an array field, convert to array
+                    // Handle comma-separated strings as well
+                    if (['features', 'requirements', 'tags'].includes(field)) {
+                        req.body[field] = req.body[field]
+                            .split(',')
+                            .map(item => item.trim())
+                            .filter(item => item !== '');
+                    }
+                }
+            } else if (typeof req.body[field] === 'string' && req.body[field].trim() === '') {
+                // Handle empty strings for array/object fields
+                if (['features', 'requirements', 'tags'].includes(field)) {
+                    req.body[field] = [];
+                } else if (field === 'pricing') {
+                    req.body[field] = undefined;
+                }
+            }
+        });
+
         const { error, value } = validate(serviceSchemas.create, req.body);
         if (error) {
             return res.status(400).json({
@@ -451,6 +483,11 @@ exports.createService = async (req, res, next) => {
                 error: 'Validation error',
                 details: error.details.map(d => d.message)
             });
+        }
+
+        // Ensure title is set from name if provided
+        if (!value.title && value.name) {
+            value.title = value.name;
         }
 
         // Validate pricing if provided
@@ -481,8 +518,9 @@ exports.createService = async (req, res, next) => {
 
         const service = await Service.create(value);
 
-        // Update game's services count
+        // Update game's services array and count
         await Game.findByIdAndUpdate(value.gameId, {
+            $addToSet: { serviceIds: service._id },
             $inc: { servicesCount: 1 },
             updatedAt: Date.now()
         });
@@ -514,6 +552,37 @@ exports.createService = async (req, res, next) => {
 // @access  Private/Admin
 exports.updateService = async (req, res, next) => {
     try {
+        // Map name to title if title is not provided (backward compatibility)
+        if (req.body.name && !req.body.title) {
+            req.body.title = req.body.name;
+        }
+
+        // Enforce data types for multipart/form-data (strings to objects/arrays)
+        const fieldsToParse = ['pricing', 'features', 'requirements', 'tags'];
+        fieldsToParse.forEach(field => {
+            if (typeof req.body[field] === 'string' && req.body[field].trim() !== '') {
+                try {
+                    req.body[field] = JSON.parse(req.body[field]);
+                } catch (e) {
+                    // If it's not JSON, and it's an array field, convert to array
+                    // Handle comma-separated strings as well
+                    if (['features', 'requirements', 'tags'].includes(field)) {
+                        req.body[field] = req.body[field]
+                            .split(',')
+                            .map(item => item.trim())
+                            .filter(item => item !== '');
+                    }
+                }
+            } else if (typeof req.body[field] === 'string' && req.body[field].trim() === '') {
+                // Handle empty strings for array/object fields
+                if (['features', 'requirements', 'tags'].includes(field)) {
+                    req.body[field] = [];
+                } else if (field === 'pricing') {
+                    req.body[field] = undefined;
+                }
+            }
+        });
+
         const { error, value } = validate(serviceSchemas.update, req.body);
         if (error) {
             return res.status(400).json({
@@ -521,6 +590,11 @@ exports.updateService = async (req, res, next) => {
                 error: 'Validation error',
                 details: error.details.map(d => d.message)
             });
+        }
+
+        // Ensure title is set from name if provided
+        if (!value.title && value.name) {
+            value.title = value.name;
         }
 
         // Validate pricing if provided
@@ -612,8 +686,9 @@ exports.deleteService = async (req, res, next) => {
 
         await service.deleteOne();
 
-        // Update game's services count
+        // Update game's services array and count
         await Game.findByIdAndUpdate(gameId, {
+            $pull: { serviceIds: service._id },
             $inc: { servicesCount: -1 },
             updatedAt: Date.now()
         });
@@ -799,4 +874,28 @@ exports.validatePricing = async (req, res, next) => {
         logger.error(`Error validating pricing: ${error.message}`);
         res.status(500).json({ success: false, error: 'Server error' });
     }
+};
+
+// Helper function to validate pricing configuration
+const validatePricingConfig = (pricing) => {
+    const errors = [];
+
+    if (!pricing.type) {
+        errors.push('Pricing type is required');
+    } else if (!['fixed', 'per_level', 'per_win', 'hourly', 'tiered', 'dynamic', 'quantity'].includes(pricing.type)) {
+        errors.push('Invalid pricing type');
+    }
+
+    if (pricing.type === 'fixed' && (pricing.basePrice === undefined || pricing.basePrice < 0)) {
+        errors.push('Base price is required and must be non-negative for fixed pricing');
+    }
+
+    if (['per_level', 'per_win', 'hourly'].includes(pricing.type) && (pricing.pricePerUnit === undefined || pricing.pricePerUnit < 0)) {
+        errors.push('Price per unit is required and must be non-negative');
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors
+    };
 };
