@@ -7,6 +7,11 @@ const reviewSchema = new mongoose.Schema({
         required: [true, 'Please link this review to a game'],
         index: true
     },
+    serviceId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Service',
+        index: true
+    },
     reviewerName: {
         type: String,
         required: [true, 'Please add a reviewer name'],

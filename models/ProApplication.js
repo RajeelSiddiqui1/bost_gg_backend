@@ -6,8 +6,7 @@ const proApplicationSchema = new mongoose.Schema({
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true,
-        index: true
+        required: true
     },
     // Requested PRO type
     proType: {
@@ -93,7 +92,6 @@ const proApplicationSchema = new mongoose.Schema({
 });
 
 // Indexes
-proApplicationSchema.index({ userId: 1 });
 proApplicationSchema.index({ status: 1 });
 proApplicationSchema.index({ proType: 1 });
 proApplicationSchema.index({ createdAt: -1 });

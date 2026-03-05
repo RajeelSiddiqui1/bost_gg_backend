@@ -39,6 +39,16 @@ const SERVICE_CATEGORIES = [
     'misc'
 ];
 
+// Dynamic field types for service configuration
+const FIELD_TYPES = [
+    'select',          // Dropdown selection
+    'radio',           // Radio buttons
+    'checkbox',        // Checkboxes
+    'number',          // Number input
+    'range',           // Range slider
+    'tier'             // Tiered selection (like level ranges)
+];
+
 const serviceSchema = new mongoose.Schema({
     // Service title/name
     title: {
@@ -52,6 +62,63 @@ const serviceSchema = new mongoose.Schema({
         type: String,
         unique: true
     },
+    // Dynamic fields configuration (SkyCoach style)
+    // Admin can define custom fields for each service
+    dynamicFields: [{
+        // Field identifier
+        fieldId: {
+            type: String,
+            required: true
+        },
+        // Field display name
+        label: {
+            type: String,
+            required: true
+        },
+        // Field type: select, radio, checkbox, number, range, tier
+        fieldType: {
+            type: String,
+            enum: FIELD_TYPES,
+            default: 'select'
+        },
+        // Is this field required?
+        required: {
+            type: Boolean,
+            default: false
+        },
+        // Options for select/radio/checkbox (for tier type, this is level ranges)
+        options: [{
+            // Option value
+            value: String,
+            // Option display label
+            label: String,
+            // Price modifier (percentage or fixed)
+            priceModifier: {
+                type: Number,
+                default: 0
+            },
+            // Is this option selected by default?
+            default: {
+                type: Boolean,
+                default: false
+            }
+        }],
+        // For range type - min/max values
+        rangeConfig: {
+            min: Number,
+            max: Number,
+            step: {
+                type: Number,
+                default: 1
+            },
+            unit: String  // e.g., "levels", "wins", "hours"
+        },
+        // Display order
+        displayOrder: {
+            type: Number,
+            default: 0
+        }
+    }],
     // Service description
     description: {
         type: String,
@@ -89,6 +156,20 @@ const serviceSchema = new mongoose.Schema({
         type: String,
         enum: SERVICE_TYPES,
         default: 'boosting'
+    },
+    // Boost type (for SkyCoach Mode 1 — boosting services only)
+    boostType: {
+        type: String,
+        enum: ['piloted', 'self-play', 'both'],
+        default: 'both',
+        index: true
+    },
+    // Boost category (specific service category within boosting mode)
+    boostCategory: {
+        type: String,
+        enum: ['rank-boost', 'raid-boost', 'dungeon-boost', 'pvp-boost', 'coaching', 'other'],
+        default: 'rank-boost',
+        index: true
     },
     // Advanced Pricing Rules (Production Ready)
     pricingRules: {
@@ -200,16 +281,114 @@ const serviceSchema = new mongoose.Schema({
         type: String,
         default: ''
     },
+    // Estimated Times (SkyCoach Style)
+    estimatedStartTime: {
+        type: String,
+        default: '15 min'
+    },
+    estimatedCompletionTime: {
+        type: String,
+        default: '24 hours'
+    },
     // Features included (array of strings)
     features: [{
         type: String,
         trim: true
+    }],
+    // Sample Reviews (SkyCoach Style - Social Proof)
+    sampleReviews: [{
+        reviewerName: String,
+        rating: { type: Number, default: 5 },
+        text: String,
+        isVerified: { type: Boolean, default: true },
+        date: { type: String, default: () => new Date().toLocaleDateString() }
     }],
     // Requirements for this service
     requirements: [{
         type: String,
         trim: true
     }],
+    // Platforms available for this service
+    platforms: [{
+        type: String,
+        enum: ['PC', 'PS4', 'PS5', 'Xbox', 'Mobile', 'Switch', 'Any'],
+        default: 'Any'
+    }],
+    // Regions available for this service
+    regions: [{
+        type: String,
+        enum: ['EU', 'US', 'Oceanic', 'Asia', 'Global', 'Any'],
+        default: 'Any'
+    }],
+    // Dynamic Options (Legacy support)
+    serviceOptions: [{
+        name: { type: String, required: true }, // e.g., "Loot Options", "Extras"
+        type: {
+            type: String,
+            enum: ['dropdown', 'checkbox', 'slider'],
+            default: 'dropdown'
+        },
+        choices: [{
+            label: String, // e.g., "Full Loot Priority"
+            addPrice: { type: Number, default: 0 }, // Fixed addition
+            multiplier: { type: Number, default: 1 } // Multiplier addition
+        }],
+        // For sliders
+        min: Number,
+        max: Number,
+        step: Number
+    }],
+    // NEW: Fully Dynamic Sidebar Configurator (Skycoach Style)
+    sidebarSections: [{
+        id: String,
+        heading: String,
+        fieldType: {
+            type: String,
+            enum: ['radio', 'checkbox', 'dropdown', 'stepper', 'text_input'],
+            default: 'radio'
+        },
+        required: { type: Boolean, default: false },
+        displayOrder: Number,
+        options: [{
+            id: String,
+            label: String,
+            priceModifier: { type: Number, default: 0 },
+            priceLabel: String,
+            isDefault: { type: Boolean, default: false },
+            badge: String,
+            showInfo: { type: Boolean, default: false },
+            tooltip: String
+        }],
+        stepperConfig: {
+            min: { type: Number, default: 1 },
+            max: Number,
+            default: { type: Number, default: 1 },
+            unitLabel: String,
+            pricePerUnit: { type: Number, default: 0 },
+            bulkDiscount: {
+                threshold: Number,
+                discountPercent: Number,
+                bannerText: String
+            }
+        },
+        placeholder: String
+    }],
+    showVAT: { type: Boolean, default: true },
+    cashbackPercent: { type: Number, default: 5 },
+    speedOptions: {
+        express: {
+            enabled: { type: Boolean, default: true },
+            label: { type: String, default: 'Express' },
+            priceModifier: { type: Number, default: 0 },
+            tooltip: String
+        },
+        superExpress: {
+            enabled: { type: Boolean, default: true },
+            label: { type: String, default: 'Super Express' },
+            priceModifier: { type: Number, default: 0 },
+            tooltip: String
+        }
+    },
     // Is this service active?
     isActive: {
         type: Boolean,
@@ -283,8 +462,9 @@ const serviceSchema = new mongoose.Schema({
     toObject: { virtuals: true }
 });
 
-// Create slug before saving
+// Create slug and sync category info before saving
 serviceSchema.pre('save', async function (next) {
+    // Handle title-to-slug conversion
     if (this.isModified('title')) {
         // Generate base slug from title
         let baseSlug = slugify(this.title, { lower: true, strict: true });
@@ -301,6 +481,19 @@ serviceSchema.pre('save', async function (next) {
         }
 
         this.slug = baseSlug;
+    }
+
+    // NEW: Sync categorySlug from categoryId
+    if (this.isModified('categoryId') || !this.categorySlug || this.categorySlug === 'boosting') {
+        try {
+            const Category = mongoose.model('Category');
+            const category = await Category.findById(this.categoryId);
+            if (category) {
+                this.categorySlug = category.slug;
+            }
+        } catch (error) {
+            console.error('Error syncing categorySlug in Service model:', error.message);
+        }
     }
 
     // Set price from pricing basePrice
@@ -464,3 +657,4 @@ module.exports.SERVICE_TYPES = SERVICE_TYPES;
 module.exports.SERVICE_STATUS = SERVICE_STATUS;
 module.exports.PRICING_TYPES = PRICING_TYPES;
 module.exports.SERVICE_CATEGORIES = SERVICE_CATEGORIES;
+module.exports.FIELD_TYPES = FIELD_TYPES;

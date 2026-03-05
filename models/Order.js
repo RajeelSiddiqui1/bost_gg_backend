@@ -60,6 +60,12 @@ const orderSchema = new mongoose.Schema({
     transactionId: {
         type: String
     },
+    // Platform selected by customer
+    platform: { type: String },
+    // Region selected by customer
+    region: { type: String },
+    // Cashback earned on this order
+    cashbackEarned: { type: Number, default: 0 },
     // Chat messages between customer and booster
     chat: [{
         sender: {
@@ -72,10 +78,16 @@ const orderSchema = new mongoose.Schema({
             default: Date.now
         }
     }],
-    // Proof of completion (screenshot/video URL)
-    proof: {
-        type: String,
-        default: ''
+    // Proof of completion (multiple screenshots/videos)
+    proofs: [{
+        url: { type: String, required: true },
+        type: { type: String, enum: ['image', 'video'], default: 'image' },
+        uploadedAt: { type: Date, default: Date.now }
+    }],
+    // The specific amount the booster earns for this order (after commission)
+    boosterEarnings: {
+        type: Number,
+        default: 0
     },
     // When the order was completed
     completedAt: {
@@ -100,6 +112,41 @@ const orderSchema = new mongoose.Schema({
     },
     referralCode: {
         type: String
+    },
+    // ── SkyCoach Mode fields ──
+    // Which platform mode this order belongs to
+    orderMode: {
+        type: String,
+        enum: ['boosting', 'currency', 'accounts'],
+        default: 'boosting',
+        index: true
+    },
+    // ── Boosting-specific ──
+    // Whether the customer chose piloted or self-play
+    selectedBoostType: {
+        type: String,
+        enum: ['piloted', 'self-play']
+    },
+    // ── Currency-specific ──
+    // Reference to the currency listing
+    currencyListingId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'CurrencyListing'
+    },
+    // Amount of currency ordered
+    currencyQuantity: {
+        type: Number,
+        min: 0
+    },
+    // Delivery method chosen by customer
+    deliveryMethod: {
+        type: String
+    },
+    // ── Accounts-specific ──
+    // Reference to the account listing
+    accountListingId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'AccountListing'
     }
 }, {
     timestamps: true,

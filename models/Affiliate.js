@@ -12,8 +12,7 @@ const affiliateReferralSchema = new mongoose.Schema({
     referredUserId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true,
-        index: true
+        required: true
     },
     // Referral code used
     referralCode: {

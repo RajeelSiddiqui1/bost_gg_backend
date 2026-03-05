@@ -17,7 +17,7 @@ exports.getAnalytics = async (req, res) => {
         // Calculate total revenue (all completed orders)
         const revenueData = await Order.aggregate([
             { $match: { status: 'completed' } },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
+            { $group: { _id: null, total: { $sum: '$price' } } }
         ]);
         const totalRevenue = revenueData.length > 0 ? revenueData[0].total : 0;
 
@@ -35,7 +35,7 @@ exports.getAnalytics = async (req, res) => {
             {
                 $group: {
                     _id: { $month: '$createdAt' },
-                    revenue: { $sum: '$amount' },
+                    revenue: { $sum: '$price' },
                     count: { $sum: 1 }
                 }
             },
@@ -44,8 +44,8 @@ exports.getAnalytics = async (req, res) => {
 
         // Get recent activity
         const recentOrders = await Order.find()
-            .populate('user', 'name')
-            .populate('offer', 'title')
+            .populate('userId', 'name')
+            .populate('serviceId', 'title')
             .sort({ createdAt: -1 })
             .limit(10);
 

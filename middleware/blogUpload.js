@@ -24,17 +24,13 @@ const storage = multer.diskStorage({
 const blogUpload = multer({
     storage: storage,
     limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB limit for high-quality blog images
-        fieldSize: 10 * 1024 * 1024 // 10MB limit for large text fields (blog content)
+        fileSize: 10 * 1024 * 1024,       // 10MB
+        fieldSize: 10 * 1024 * 1024        // 10MB for large text fields
     },
     fileFilter: (req, file, cb) => {
         const allowedTypes = /jpeg|jpg|png|webp|gif|svg/;
         const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-        const mimetype = allowedTypes.test(file.mimetype);
-
-        // Check if it's an image by mimetype or extension
         const isImage = file.mimetype.startsWith('image/') || extname;
-
         if (isImage) {
             return cb(null, true);
         } else {

@@ -147,6 +147,10 @@ const userSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    boosterCommissionRate: {
+        type: Number,
+        default: 80 // 80% default to booster
+    },
     // Avatar
     avatar: {
         type: String,
@@ -204,7 +208,6 @@ const userSchema = new mongoose.Schema({
 
 userSchema.index({ email: 1 });
 userSchema.index({ role: 1 });
-userSchema.index({ affiliateCode: 1 });
 
 // Virtual for checking if user is a PRO
 userSchema.virtual('isPro').get(function () {

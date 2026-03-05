@@ -7,7 +7,7 @@ const Joi = require('joi');
 
 // Helper function to validate request body
 const validate = (schema, data) => {
-    return schema.validate(data, { abortEarly: false });
+    return schema.validate(data, { abortEarly: false, stripUnknown: true });
 };
 
 // Helper function to delete file
@@ -451,7 +451,7 @@ exports.createService = async (req, res, next) => {
         }
 
         // Enforce data types for multipart/form-data (strings to objects/arrays)
-        const fieldsToParse = ['pricing', 'features', 'requirements', 'tags'];
+        const fieldsToParse = ['pricing', 'features', 'requirements', 'tags', 'platforms', 'regions', 'serviceOptions', 'sidebarSections', 'speedOptions', 'faqs', 'dynamicFields', 'sampleReviews', 'meta'];
         fieldsToParse.forEach(field => {
             if (typeof req.body[field] === 'string' && req.body[field].trim() !== '') {
                 try {
@@ -459,7 +459,7 @@ exports.createService = async (req, res, next) => {
                 } catch (e) {
                     // If it's not JSON, and it's an array field, convert to array
                     // Handle comma-separated strings as well
-                    if (['features', 'requirements', 'tags'].includes(field)) {
+                    if (['features', 'requirements', 'tags', 'platforms', 'regions'].includes(field)) {
                         req.body[field] = req.body[field]
                             .split(',')
                             .map(item => item.trim())
@@ -468,7 +468,7 @@ exports.createService = async (req, res, next) => {
                 }
             } else if (typeof req.body[field] === 'string' && req.body[field].trim() === '') {
                 // Handle empty strings for array/object fields
-                if (['features', 'requirements', 'tags'].includes(field)) {
+                if (['features', 'requirements', 'tags', 'platforms', 'regions', 'serviceOptions'].includes(field)) {
                     req.body[field] = [];
                 } else if (field === 'pricing') {
                     req.body[field] = undefined;
@@ -476,8 +476,33 @@ exports.createService = async (req, res, next) => {
             }
         });
 
+        // Map game slugs/names to Mongo ObjectIds
+        const mongoose = require('mongoose');
+        const Category = require('../models/Category');
+
+        if (req.body.gameId && !mongoose.Types.ObjectId.isValid(req.body.gameId)) {
+            const game = await Game.findOne({ $or: [{ slug: req.body.gameId }, { title: req.body.gameId }, { name: req.body.gameId }] });
+            if (game) req.body.gameId = game._id.toString();
+        }
+
+        // Map category slugs/names to Mongo ObjectIds
+        const categoryInput = req.body.categoryId || req.body.categorySlug || req.body.category;
+        if (categoryInput && !mongoose.Types.ObjectId.isValid(categoryInput)) {
+            const cat = await Category.findOne({ $or: [{ slug: categoryInput }, { name: categoryInput }] });
+            if (cat) {
+                req.body.categoryId = cat._id.toString();
+                req.body.categorySlug = cat.slug;
+            } else {
+                // Cannot find category, it will fail validation if required.
+                req.body.categoryId = categoryInput;
+            }
+        } else if (req.body.category && mongoose.Types.ObjectId.isValid(req.body.category)) {
+            req.body.categoryId = req.body.category;
+        }
+
         const { error, value } = validate(serviceSchemas.create, req.body);
         if (error) {
+            console.error("SERVICE CREATE VALIDATION ERROR:", error.details.map(d => d.message));
             return res.status(400).json({
                 success: false,
                 error: 'Validation error',
@@ -536,13 +561,6 @@ exports.createService = async (req, res, next) => {
         });
     } catch (error) {
         logger.error(`Error creating service: ${error.message}`);
-
-        // Delete uploaded file if creation fails
-        if (req.file) {
-            const filePath = require('path').join(__dirname, '../uploads/services', req.file.filename);
-            deleteFile(filePath);
-        }
-
         res.status(500).json({ success: false, error: error.message });
     }
 };
@@ -558,7 +576,7 @@ exports.updateService = async (req, res, next) => {
         }
 
         // Enforce data types for multipart/form-data (strings to objects/arrays)
-        const fieldsToParse = ['pricing', 'features', 'requirements', 'tags'];
+        const fieldsToParse = ['pricing', 'features', 'requirements', 'tags', 'platforms', 'regions', 'serviceOptions', 'sidebarSections', 'speedOptions', 'faqs', 'dynamicFields', 'sampleReviews', 'meta'];
         fieldsToParse.forEach(field => {
             if (typeof req.body[field] === 'string' && req.body[field].trim() !== '') {
                 try {
@@ -566,7 +584,7 @@ exports.updateService = async (req, res, next) => {
                 } catch (e) {
                     // If it's not JSON, and it's an array field, convert to array
                     // Handle comma-separated strings as well
-                    if (['features', 'requirements', 'tags'].includes(field)) {
+                    if (['features', 'requirements', 'tags', 'platforms', 'regions'].includes(field)) {
                         req.body[field] = req.body[field]
                             .split(',')
                             .map(item => item.trim())
@@ -575,7 +593,7 @@ exports.updateService = async (req, res, next) => {
                 }
             } else if (typeof req.body[field] === 'string' && req.body[field].trim() === '') {
                 // Handle empty strings for array/object fields
-                if (['features', 'requirements', 'tags'].includes(field)) {
+                if (['features', 'requirements', 'tags', 'platforms', 'regions', 'serviceOptions'].includes(field)) {
                     req.body[field] = [];
                 } else if (field === 'pricing') {
                     req.body[field] = undefined;
@@ -583,8 +601,33 @@ exports.updateService = async (req, res, next) => {
             }
         });
 
+        // Map game slugs/names to Mongo ObjectIds
+        const mongoose = require('mongoose');
+        const Category = require('../models/Category');
+
+        if (req.body.gameId && !mongoose.Types.ObjectId.isValid(req.body.gameId)) {
+            const game = await Game.findOne({ $or: [{ slug: req.body.gameId }, { title: req.body.gameId }, { name: req.body.gameId }] });
+            if (game) req.body.gameId = game._id.toString();
+        }
+
+        // Map category slugs/names to Mongo ObjectIds
+        const categoryInput = req.body.categoryId || req.body.categorySlug || req.body.category;
+        if (categoryInput && !mongoose.Types.ObjectId.isValid(categoryInput)) {
+            const cat = await Category.findOne({ $or: [{ slug: categoryInput }, { name: categoryInput }] });
+            if (cat) {
+                req.body.categoryId = cat._id.toString();
+                req.body.categorySlug = cat.slug;
+            } else {
+                // Cannot find category, it will fail validation if required.
+                req.body.categoryId = categoryInput;
+            }
+        } else if (req.body.category && mongoose.Types.ObjectId.isValid(req.body.category)) {
+            req.body.categoryId = req.body.category;
+        }
+
         const { error, value } = validate(serviceSchemas.update, req.body);
         if (error) {
+            console.error("SERVICE UPDATE VALIDATION ERROR:", error.details.map(d => d.message));
             return res.status(400).json({
                 success: false,
                 error: 'Validation error',

@@ -99,7 +99,6 @@ const promoCodeSchema = new mongoose.Schema({
 });
 
 // Index for efficient queries
-promoCodeSchema.index({ code: 1 });
 promoCodeSchema.index({ status: 1, expiresAt: 1 });
 promoCodeSchema.index({ startDate: 1, expiresAt: 1 });
 

@@ -133,7 +133,7 @@ exports.createGame = async (req, res, next) => {
         }
 
         const gameData = {
-            name: title, // Use name field instead of title
+            name: title,
             subtitle: subtitle || '',
             description: description || '',
             category: category || 'Other',
@@ -154,7 +154,72 @@ exports.createGame = async (req, res, next) => {
 
         const game = await Game.create(gameData);
 
-        logger.info(`Game created: ${game.name} by user ${req.user?.id || 'admin'}`);
+        // --- AUTOMATIC GENERATION (Skycoach Style) ---
+        const CurrencyListing = require('../models/CurrencyListing');
+        const AccountListing = require('../models/AccountListing');
+
+        // 1. Generate 10-15 Currencies
+        const currencyCount = Math.floor(Math.random() * 6) + 10; // 10-15
+        const regions = ['EU', 'US', 'Oceanic', 'Asia'];
+        const methods = ['face-to-face', 'mail', 'auction-house'];
+
+        const currencies = [];
+        for (let i = 0; i < currencyCount; i++) {
+            const region = regions[Math.floor(Math.random() * regions.length)];
+            const selectedMethod = methods[Math.floor(Math.random() * methods.length)];
+            currencies.push({
+                gameId: game._id,
+                gameSlug: game.slug,
+                currencyType: 'Gold',
+                server: `${region} Server ${i + 1}`,
+                region: region,
+                pricePerUnit: (Math.random() * 0.05 + 0.01).toFixed(4),
+                minQuantity: 1000,
+                maxQuantity: 1000000,
+                deliveryMethods: [selectedMethod],
+                defaultDeliveryMethod: selectedMethod,
+                estimatedDeliveryHours: 1,
+                deliveryTimeText: '15-60 minutes',
+                isActive: true,
+                status: 'active'
+            });
+        }
+        await CurrencyListing.insertMany(currencies);
+
+        // 2. Generate 20-25 Accounts
+        const accountCount = Math.floor(Math.random() * 6) + 20; // 20-25
+        const rankTiers = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Master', 'Challenger'];
+
+        const accounts = [];
+        for (let i = 0; i < accountCount; i++) {
+            const tier = rankTiers[Math.floor(Math.random() * rankTiers.length)];
+            const price = Math.floor(Math.random() * 450) + 50;
+            accounts.push({
+                gameId: game._id,
+                gameSlug: game.slug,
+                title: `${tier} Account #${i + 1} - High Winrate`,
+                price: price,
+                originalPrice: price + 50,
+                rank: `${tier} IV`,
+                rankTier: tier,
+                region: regions[Math.floor(Math.random() * regions.length)],
+                server: 'Main',
+                level: Math.floor(Math.random() * 100) + 30,
+                instantDelivery: true,
+                secureTransfer: true,
+                status: 'active',
+                isActive: true,
+                specifications: {
+                    skinsCount: Math.floor(Math.random() * 50),
+                    itemsCount: Math.floor(Math.random() * 100),
+                    winRate: Math.floor(Math.random() * 20) + 50
+                },
+                highlights: ['Full Access', 'Instant Delivery', 'High Security']
+            });
+        }
+        await AccountListing.insertMany(accounts);
+
+        logger.info(`Game created with auto-content: ${game.name} by user ${req.user?.id || 'admin'}`);
 
         res.status(201).json({
             success: true,
@@ -162,27 +227,6 @@ exports.createGame = async (req, res, next) => {
         });
     } catch (error) {
         logger.error(`Error creating game: ${error.message}`);
-
-        // Delete uploaded files if game creation fails
-        if (req.files) {
-            if (req.files.bgImage) {
-                const filePath = path.join(__dirname, '../uploads/games', req.files.bgImage[0].filename);
-                deleteFile(filePath);
-            }
-            if (req.files.characterImage) {
-                const filePath = path.join(__dirname, '../uploads/games', req.files.characterImage[0].filename);
-                deleteFile(filePath);
-            }
-            if (req.files.icon) {
-                const filePath = path.join(__dirname, '../uploads/games', req.files.icon[0].filename);
-                deleteFile(filePath);
-            }
-            if (req.files.banner) {
-                const filePath = path.join(__dirname, '../uploads/games', req.files.banner[0].filename);
-                deleteFile(filePath);
-            }
-        }
-
         res.status(500).json({ success: false, error: error.message });
     }
 };
@@ -223,42 +267,31 @@ exports.updateGame = async (req, res, next) => {
         // Handle image updates
         if (req.files) {
             if (req.files.bgImage) {
-                // Delete old background image
                 if (game.bgImage) {
                     const oldFilename = path.basename(game.bgImage);
-                    const oldFilePath = path.join(__dirname, '../uploads/games', oldFilename);
-                    deleteFile(oldFilePath);
+                    deleteFile(path.join(__dirname, '../uploads/games', oldFilename));
                 }
                 updateData.bgImage = getFileUrl(req.files.bgImage[0].filename);
-                updateData.image = getFileUrl(req.files.bgImage[0].filename); // Backward compatibility
+                updateData.image = getFileUrl(req.files.bgImage[0].filename);
             }
-
             if (req.files.characterImage) {
-                // Delete old character image
                 if (game.characterImage) {
                     const oldFilename = path.basename(game.characterImage);
-                    const oldFilePath = path.join(__dirname, '../uploads/games', oldFilename);
-                    deleteFile(oldFilePath);
+                    deleteFile(path.join(__dirname, '../uploads/games', oldFilename));
                 }
                 updateData.characterImage = getFileUrl(req.files.characterImage[0].filename);
             }
-
             if (req.files.icon) {
-                // Delete old icon
                 if (game.icon) {
                     const oldFilename = path.basename(game.icon);
-                    const oldFilePath = path.join(__dirname, '../uploads/games', oldFilename);
-                    deleteFile(oldFilePath);
+                    deleteFile(path.join(__dirname, '../uploads/games', oldFilename));
                 }
                 updateData.icon = getFileUrl(req.files.icon[0].filename);
             }
-
             if (req.files.banner) {
-                // Delete old banner
                 if (game.banner) {
                     const oldFilename = path.basename(game.banner);
-                    const oldFilePath = path.join(__dirname, '../uploads/games', oldFilename);
-                    deleteFile(oldFilePath);
+                    deleteFile(path.join(__dirname, '../uploads/games', oldFilename));
                 }
                 updateData.banner = getFileUrl(req.files.banner[0].filename);
             }
@@ -296,27 +329,11 @@ exports.deleteGame = async (req, res, next) => {
             });
         }
 
-        // Delete associated images
-        if (game.bgImage) {
-            const filename = path.basename(game.bgImage);
-            const filePath = path.join(__dirname, '../uploads/games', filename);
-            deleteFile(filePath);
-        }
-        if (game.characterImage) {
-            const filename = path.basename(game.characterImage);
-            const filePath = path.join(__dirname, '../uploads/games', filename);
-            deleteFile(filePath);
-        }
-        if (game.icon) {
-            const filename = path.basename(game.icon);
-            const filePath = path.join(__dirname, '../uploads/games', filename);
-            deleteFile(filePath);
-        }
-        if (game.banner) {
-            const filename = path.basename(game.banner);
-            const filePath = path.join(__dirname, '../uploads/games', filename);
-            deleteFile(filePath);
-        }
+        // Delete associated images from disk
+        if (game.bgImage) deleteFile(path.join(__dirname, '../uploads/games', path.basename(game.bgImage)));
+        if (game.characterImage) deleteFile(path.join(__dirname, '../uploads/games', path.basename(game.characterImage)));
+        if (game.icon) deleteFile(path.join(__dirname, '../uploads/games', path.basename(game.icon)));
+        if (game.banner) deleteFile(path.join(__dirname, '../uploads/games', path.basename(game.banner)));
 
         await game.deleteOne();
 
@@ -412,18 +429,10 @@ exports.bulkDeleteGames = async (req, res, next) => {
 
         const games = await Game.find({ _id: { $in: ids } });
 
-        // Delete associated images for each game
+        // Delete associated images from disk
         for (const game of games) {
-            if (game.bgImage) {
-                const filename = path.basename(game.bgImage);
-                const filePath = path.join(__dirname, '../uploads/games', filename);
-                deleteFile(filePath);
-            }
-            if (game.characterImage) {
-                const filename = path.basename(game.characterImage);
-                const filePath = path.join(__dirname, '../uploads/games', filename);
-                deleteFile(filePath);
-            }
+            if (game.bgImage) deleteFile(path.join(__dirname, '../uploads/games', path.basename(game.bgImage)));
+            if (game.characterImage) deleteFile(path.join(__dirname, '../uploads/games', path.basename(game.characterImage)));
         }
 
         const result = await Game.deleteMany({ _id: { $in: ids } });

@@ -132,6 +132,12 @@ const gameSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    // Mode flags (Skycoach Style)
+    modes: {
+        services: { type: Boolean, default: true },
+        currency: { type: Boolean, default: false },
+        accounts: { type: Boolean, default: false }
+    },
     // Custom service categories for this specific game (SkyCoach style)
     serviceCategories: [{
         name: {
@@ -364,26 +370,26 @@ gameSchema.statics.getGameWithCounts = function (gameId) {
 // Call this once to migrate existing data
 gameSchema.statics.syncServices = async function () {
     const Service = require('./Service');
-    
+
     // Get all games
     const games = await this.find({});
-    
+
     for (const game of games) {
         // Get all services for this game
         const services = await Service.find({ gameId: game._id });
-        
+
         // Extract service IDs
         const serviceIds = services.map(s => s._id);
-        
+
         // Update game with services array and counts
         await this.findByIdAndUpdate(game._id, {
-            $set: { 
+            $set: {
                 serviceIds: serviceIds,
                 servicesCount: serviceIds.length
             }
         });
     }
-    
+
     console.log(`Synced services for ${games.length} games`);
 };
 

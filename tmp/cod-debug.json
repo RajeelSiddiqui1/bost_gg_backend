@@ -1,0 +1,32 @@
+{
+  "game": {
+    "id": "699df84cd06c93476cc5efe2",
+    "name": "Call of Duty",
+    "slug": "call-of-duty"
+  },
+  "categories": [
+    {
+      "id": "69a0a6e8b9b370a3a99d9271",
+      "name": "Mythe",
+      "slug": "mythe"
+    }
+  ],
+  "services": [
+    {
+      "id": "69a0bd5a7e3fcee73ce94823",
+      "title": "Boost The Game",
+      "categoryId": "69a0a6e8b9b370a3a99d9271",
+      "categorySlug": "boosting",
+      "status": "active",
+      "isActive": true
+    },
+    {
+      "id": "69a0c2168dc47eec9dd83c9c",
+      "title": "Boost The Game OF World",
+      "categoryId": "69a0a6e8b9b370a3a99d9271",
+      "categorySlug": "boosting",
+      "status": "active",
+      "isActive": true
+    }
+  ]
+}

@@ -10,19 +10,15 @@ const slugify = (text) => {
         .toString()
         .toLowerCase()
         .trim()
-        .replace(/\s+/g, '-')     // Replace spaces with -
-        .replace(/[^\w-]+/g, '')  // Remove all non-word chars
-        .replace(/--+/g, '-');    // Replace multiple - with single -
+        .replace(/\s+/g, '-')
+        .replace(/[^\w-]+/g, '')
+        .replace(/--+/g, '-');
 };
 
 // Helper function to delete file
 const deleteFile = (filePath) => {
     if (filePath && fs.existsSync(filePath)) {
-        try {
-            fs.unlinkSync(filePath);
-        } catch (err) {
-            logger.error(`Error deleting file: ${err.message}`);
-        }
+        try { fs.unlinkSync(filePath); } catch (err) { logger.error(`Error deleting file: ${err.message}`); }
     }
 };
 
@@ -106,7 +102,7 @@ exports.getBlogById = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({ success: false, error: 'Invalid blog ID' });
         }
-        
+
         const blog = await Blog.findById(req.params.id);
 
         if (!blog) {
@@ -152,9 +148,6 @@ exports.createBlog = async (req, res) => {
         res.status(201).json({ success: true, data: blog });
     } catch (error) {
         logger.error(`Error creating blog: ${error.message}`);
-        if (req.file) {
-            deleteFile(path.join(__dirname, '../uploads/blogs', req.file.filename));
-        }
         res.status(500).json({ success: false, error: error.message });
     }
 };
@@ -168,7 +161,7 @@ exports.updateBlog = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({ success: false, error: 'Invalid blog ID' });
         }
-        
+
         let blog = await Blog.findById(req.params.id);
 
         if (!blog) {
@@ -198,10 +191,8 @@ exports.updateBlog = async (req, res) => {
         }
 
         if (req.file) {
-            // Delete old image
             if (blog.image && blog.image !== 'no-image.jpg') {
-                const oldFilename = path.basename(blog.image);
-                deleteFile(path.join(__dirname, '../uploads/blogs', oldFilename));
+                deleteFile(path.join(__dirname, '../uploads/blogs', path.basename(blog.image)));
             }
             updateData.image = `/uploads/blogs/${req.file.filename}`;
         }
@@ -227,17 +218,16 @@ exports.deleteBlog = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({ success: false, error: 'Invalid blog ID' });
         }
-        
+
         const blog = await Blog.findById(req.params.id);
 
         if (!blog) {
             return res.status(404).json({ success: false, error: 'Blog not found' });
         }
 
-        // Delete associated image
+        // Delete image from disk
         if (blog.image && blog.image !== 'no-image.jpg') {
-            const filename = path.basename(blog.image);
-            deleteFile(path.join(__dirname, '../uploads/blogs', filename));
+            deleteFile(path.join(__dirname, '../uploads/blogs', path.basename(blog.image)));
         }
 
         await blog.deleteOne();

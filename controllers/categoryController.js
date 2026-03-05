@@ -114,6 +114,7 @@ exports.createCategory = async (req, res) => {
     try {
         const { error, value } = validate(categorySchemas.create, req.body);
         if (error) {
+            console.log('Category Creation Validation Error:', JSON.stringify(error.details, null, 2));
             return res.status(400).json({
                 success: false,
                 error: 'Validation error',

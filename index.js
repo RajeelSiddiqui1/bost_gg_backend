@@ -27,6 +27,11 @@ const promoCodeRoutes = require('./routes/promoCodes');
 const customOrderRoutes = require('./routes/customOrders');
 const categoryRoutes = require('./routes/categories');
 const reviewRoutes = require('./routes/reviews');
+const supportRoutes = require('./routes/support');
+const currencyRoutes = require('./routes/currencies');
+const accountRoutes = require('./routes/accounts');
+const uploadRoutes = require('./routes/uploads');
+const customSectionRoutes = require('./routes/customSections');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -96,6 +101,13 @@ app.use('/api/v1/admin/promo', promoCodeRoutes);
 app.use('/api/v1/custom-orders', customOrderRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/reviews', reviewRoutes);
+app.use('/api/v1/support', supportRoutes);
+app.use('/api/v1/currencies', currencyRoutes);
+app.use('/api/v1/currency', currencyRoutes); // Singular alias
+app.use('/api/v1/accounts', accountRoutes);
+app.use('/api/v1/account', accountRoutes); // Singular alias
+app.use('/api/v1/uploads', uploadRoutes);
+app.use('/api/v1/custom-sections', customSectionRoutes);
 
 
 // Health check endpoint
@@ -131,5 +143,8 @@ process.on('unhandledRejection', (err) => {
 const server = app.listen(PORT, () => {
     logger.info(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });
+
+// Initialize Socket.io
+require('./socket').init(server);
 
 module.exports = app;

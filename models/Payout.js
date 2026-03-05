@@ -18,7 +18,7 @@ const payoutSchema = new mongoose.Schema({
     },
     method: {
         type: String,
-        enum: ['bank', 'paypal', 'jazzcash', 'easypaisa'],
+        enum: ['bank', 'paypal', 'jazzcash', 'easypaisa', 'binance', 'wise'],
         required: true
     },
     accountDetails: {

@@ -188,7 +188,7 @@ const categorySchemas = {
         isActive: Joi.boolean().default(true)
     }),
     update: Joi.object({
-        title: Joi.string().trim().min(1).max(100),
+        name: Joi.string().trim().min(1).max(100),
         gameId: Joi.string().hex().length(24),
         parentId: Joi.string().hex().length(24).allow(null, ''),
         icon: Joi.string().trim().allow(''),
@@ -228,6 +228,49 @@ const serviceSchemas = {
             .trim()
             .min(1)
             .max(100),
+
+        // Dynamic fields (SkyCoach style)
+        dynamicFields: Joi.array().items(
+            Joi.object({
+                fieldId: Joi.string().required(),
+                label: Joi.string().required(),
+                fieldType: Joi.string().valid('select', 'radio', 'checkbox', 'number', 'range', 'tier').default('select'),
+                required: Joi.boolean().default(false),
+                options: Joi.array().items(
+                    Joi.object({
+                        value: Joi.string(),
+                        label: Joi.string(),
+                        priceModifier: Joi.number().default(0),
+                        default: Joi.boolean().default(false)
+                    })
+                ).default([]),
+                rangeConfig: Joi.object({
+                    min: Joi.number(),
+                    max: Joi.number(),
+                    step: Joi.number().default(1),
+                    unit: Joi.string()
+                }),
+                displayOrder: Joi.number().integer().min(0).default(0)
+            })
+        ).default([]).optional(),
+
+        // Boost type (SkyCoach Mode)
+        boostType: Joi.string()
+            .valid('piloted', 'self-play', 'both')
+            .default('both'),
+
+        // Boost category (SkyCoach Mode)
+        boostCategory: Joi.string()
+            .valid('rank-boost', 'raid-boost', 'dungeon-boost', 'pvp-boost', 'coaching', 'other')
+            .default('rank-boost'),
+
+        // FAQs
+        faqs: Joi.array().items(
+            Joi.object({
+                question: Joi.string(),
+                answer: Joi.string()
+            })
+        ).default([]).optional(),
 
         description: Joi.string()
             .trim()
@@ -329,6 +372,10 @@ const serviceSchemas = {
             .default([])
             .optional(),
 
+        platforms: Joi.array().items(Joi.string()).default([]).optional(),
+        regions: Joi.array().items(Joi.string()).default([]).optional(),
+        serviceOptions: Joi.array().items(Joi.object().unknown(true)).default([]).optional(),
+
         isActive: Joi.boolean()
             .default(true),
 
@@ -353,7 +400,27 @@ const serviceSchemas = {
             title: Joi.string().trim().max(60).allow(''),
             description: Joi.string().trim().max(160).allow(''),
             keywords: Joi.array().items(Joi.string().trim().max(30))
-        })
+        }),
+
+        // New Dynamic Creator Fields
+        estimatedStartTime: Joi.string().allow('').optional(),
+        estimatedCompletionTime: Joi.string().allow('').optional(),
+        sidebarSections: Joi.array().items(Joi.object().unknown(true)).default([]).optional(),
+        showVAT: Joi.boolean().default(true),
+        cashbackPercent: Joi.number().min(0).max(100).default(5),
+        speedOptions: Joi.object({
+            express: Joi.object().unknown(true),
+            superExpress: Joi.object().unknown(true)
+        }).optional(),
+        sampleReviews: Joi.array().items(
+            Joi.object({
+                reviewerName: Joi.string().required(),
+                rating: Joi.number().min(1).max(5).default(5),
+                text: Joi.string().required(),
+                isVerified: Joi.boolean().default(true),
+                date: Joi.string().allow('')
+            })
+        ).default([]).optional()
     }),
 
     // Validation for updating a service
@@ -375,6 +442,47 @@ const serviceSchemas = {
                 'string.min': 'Service name is required',
                 'string.max': 'Service name cannot exceed 100 characters'
             }),
+
+        // Dynamic fields (SkyCoach style)
+        dynamicFields: Joi.array().items(
+            Joi.object({
+                fieldId: Joi.string(),
+                label: Joi.string(),
+                fieldType: Joi.string().valid('select', 'radio', 'checkbox', 'number', 'range', 'tier'),
+                required: Joi.boolean(),
+                options: Joi.array().items(
+                    Joi.object({
+                        value: Joi.string(),
+                        label: Joi.string(),
+                        priceModifier: Joi.number(),
+                        default: Joi.boolean()
+                    })
+                ),
+                rangeConfig: Joi.object({
+                    min: Joi.number(),
+                    max: Joi.number(),
+                    step: Joi.number(),
+                    unit: Joi.string()
+                }),
+                displayOrder: Joi.number().integer().min(0)
+            })
+        ).optional(),
+
+        // Boost type (SkyCoach Mode)
+        boostType: Joi.string()
+            .valid('piloted', 'self-play', 'both'),
+
+        // Boost category (SkyCoach Mode)
+        boostCategory: Joi.string()
+            .valid('rank-boost', 'raid-boost', 'dungeon-boost', 'pvp-boost', 'coaching', 'other'),
+
+        // FAQs
+        faqs: Joi.array().items(
+            Joi.object({
+                question: Joi.string(),
+                answer: Joi.string()
+            })
+        ).optional(),
 
         description: Joi.string()
             .trim()
@@ -455,6 +563,10 @@ const serviceSchemas = {
             .items(Joi.string().trim().max(200))
             .optional(),
 
+        platforms: Joi.array().items(Joi.string()).optional(),
+        regions: Joi.array().items(Joi.string()).optional(),
+        serviceOptions: Joi.array().items(Joi.object().unknown(true)).optional(),
+
         isActive: Joi.boolean(),
 
         status: Joi.string()
@@ -474,7 +586,27 @@ const serviceSchemas = {
             title: Joi.string().trim().max(60).allow(''),
             description: Joi.string().trim().max(160).allow(''),
             keywords: Joi.array().items(Joi.string().trim().max(30))
-        })
+        }),
+
+        // New Dynamic Creator Fields
+        estimatedStartTime: Joi.string().allow('').optional(),
+        estimatedCompletionTime: Joi.string().allow('').optional(),
+        sidebarSections: Joi.array().items(Joi.object().unknown(true)).optional(),
+        showVAT: Joi.boolean(),
+        cashbackPercent: Joi.number().min(0).max(100),
+        speedOptions: Joi.object({
+            express: Joi.object().unknown(true),
+            superExpress: Joi.object().unknown(true)
+        }).optional(),
+        sampleReviews: Joi.array().items(
+            Joi.object({
+                reviewerName: Joi.string(),
+                rating: Joi.number().min(1).max(5),
+                text: Joi.string(),
+                isVerified: Joi.boolean(),
+                date: Joi.string().allow('')
+            })
+        ).optional()
     }),
 
     // Validation for service query params
