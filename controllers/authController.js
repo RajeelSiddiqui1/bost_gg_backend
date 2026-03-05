@@ -39,6 +39,11 @@ exports.signup = async (req, res) => {
     try {
         const { name, surname, username, email, password, role, proType, affiliateType, referralCode } = req.body;
 
+        console.log("q")
+        console.log("b")
+        console.log("c")
+        console.log("e")
+        console.log("tr")
         // Check if registration is allowed
         const Setting = require('../models/Setting');
         const regSetting = await Setting.findOne({ key: 'allow_registration' });
@@ -183,6 +188,14 @@ exports.signup = async (req, res) => {
         }
     } catch (err) {
         // Handle duplicate email error
+         console.log("q")
+        console.log("b")
+        console.log("c")
+        console.log("e")
+        console.log("tr")
+
+        res.json({error:"asdasdasdasdsa"})
+
         if (err.code === 11000 && err.keyPattern && err.keyPattern.email) {
             return res.status(400).json({
                 success: false,
